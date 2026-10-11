@@ -14,14 +14,14 @@ import java.util.Locale;
  * Minimaler mDNS-Responder (RFC 6762/6763), damit Home Assistant das Geraet per Zeroconf findet.
  * Android 2.3 hat noch kein NsdManager (erst API 16).
  *
- * Bietet _eink-dashboard._tcp mit Port des Pairing-Servers an und beantwortet Anfragen nach
+ * Bietet _eink-panel._tcp mit Port des Pairing-Servers an und beantwortet Anfragen nach
  * PTR (Dienst), SRV/TXT (Instanz), A (Hostname). Antworten gehen immer per Multicast.
  */
 final class MdnsResponder {
-    private static final String TAG = "eink-dashboard";
+    private static final String TAG = "eink-panel";
     private static final String GROUP = "224.0.0.251";
     private static final int MDNS_PORT = 5353;
-    private static final String SERVICE = "_eink-dashboard._tcp.local";
+    private static final String SERVICE = "_eink-panel._tcp.local";
     private static final String SERVICES_META = "_services._dns-sd._udp.local";
     private static final int TYPE_A = 1;
     private static final int TYPE_PTR = 12;
@@ -51,10 +51,10 @@ final class MdnsResponder {
         this.model = model;
         this.appVersion = appVersion;
         String id = config.deviceId();
-        this.instance = "E-Ink Dashboard " + id.substring(0, 4) + "." + SERVICE;
+        this.instance = "E-Ink Panel " + id.substring(0, 4) + "." + SERVICE;
         this.hostName = "eink-" + id.substring(0, 8) + ".local";
         // Ohne Lock verwirft der WLAN-Treiber Multicast-Pakete, um Strom zu sparen.
-        this.multicastLock = wifi.createMulticastLock("eink-dashboard-mdns");
+        this.multicastLock = wifi.createMulticastLock("eink-panel-mdns");
         this.multicastLock.setReferenceCounted(false);
     }
 

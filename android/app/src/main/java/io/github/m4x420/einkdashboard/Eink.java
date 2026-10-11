@@ -10,7 +10,7 @@ import java.lang.reflect.Method;
  * Das SDK kennt sie nicht, daher Reflection. Fehlt sie, liefert available() false.
  */
 final class Eink {
-    private static final String TAG = "eink-dashboard";
+    private static final String TAG = "eink-panel";
 
     private static Method invalidateWithMode;
     private static int fullMode;

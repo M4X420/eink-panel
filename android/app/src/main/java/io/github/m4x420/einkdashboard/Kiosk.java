@@ -17,7 +17,7 @@ import java.util.List;
  * "pm disable" abschalten bzw. wieder einschalten. Nur einzelne Activities, keine ganzen Apps.
  */
 final class Kiosk {
-    private static final String TAG = "eink-dashboard";
+    private static final String TAG = "eink-panel";
     /**
      * Einrichtungsassistenten melden sich auch als Startbildschirm, schalten sich nach der
      * Ersteinrichtung aber selbst ab. Wieder einschalten wuerde den Assistenten zurueckholen.

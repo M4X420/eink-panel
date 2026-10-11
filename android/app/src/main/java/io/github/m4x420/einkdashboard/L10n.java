@@ -42,8 +42,8 @@ final class L10n {
         put("layout_loading", "Lade Dashboard ...", "Loading dashboard ...");
         put("layout_empty", "Das Dashboard ist leer.", "The dashboard is empty.");
         put("layout_no_dashboard",
-                "Kein Dashboard ausgewählt.\n\nIn Home Assistant:\nGeräte & Dienste > E-Ink Dashboard\n> Konfigurieren",
-                "No dashboard selected.\n\nIn Home Assistant:\nDevices & services > E-Ink Dashboard\n> Configure");
+                "Kein Dashboard ausgewählt.\n\nIn Home Assistant:\nGeräte & Dienste > E-Ink Panel\n> Konfigurieren",
+                "No dashboard selected.\n\nIn Home Assistant:\nDevices & services > E-Ink Panel\n> Configure");
         put("layout_dashboard_not_found",
                 "Das gewählte Dashboard\nwurde nicht gefunden.",
                 "The selected dashboard\nwas not found.");
@@ -54,15 +54,15 @@ final class L10n {
                 "Das Dashboard enthält keine\nKarten mit Entities.",
                 "The dashboard contains no\ncards with entities.");
         put("layout_integration_missing",
-                "Die Integration E-Ink Dashboard\nfehlt in Home Assistant.",
-                "The E-Ink Dashboard integration\nis missing in Home Assistant.");
+                "Die Integration E-Ink Panel\nfehlt in Home Assistant.",
+                "The E-Ink Panel integration\nis missing in Home Assistant.");
         put("layout_not_paired",
                 "Home Assistant kennt dieses Gerät\nnicht mehr. Bitte neu koppeln.",
                 "Home Assistant no longer knows\nthis device. Please pair again.");
         put("layout_error", "Fehler beim Laden des Dashboards:\n%s", "Error loading the dashboard:\n%s");
 
         // Menue (5 s gedrueckt halten)
-        put("menu_title", "E-Ink Dashboard", "E-Ink Dashboard");
+        put("menu_title", "E-Ink Panel", "E-Ink Panel");
         put("menu_unpair", "Kopplung aufheben", "Unpair");
         put("menu_kiosk_on", "Als Startbildschirm einrichten (Root)", "Set as home screen (root)");
         put("menu_kiosk_off", "Original-Startbildschirm wiederherstellen", "Restore original home screen");
@@ -83,12 +83,12 @@ final class L10n {
         put("kiosk_off_ok", "Original-Startbildschirm wiederhergestellt.", "Original home screen restored.");
 
         // Einrichtungsbildschirm
-        put("pair_title", "E-Ink Dashboard", "E-Ink Dashboard");
+        put("pair_title", "E-Ink Panel", "E-Ink Panel");
         put("pair_subtitle", "einrichten", "setup");
         put("pair_hint1", "Home Assistant meldet das Gerät", "Home Assistant reports the device");
         put("pair_hint2", "automatisch als neu gefunden. Sonst:", "as discovered automatically. Otherwise:");
         put("pair_hint3", "Einstellungen > Geräte & Dienste >", "Settings > Devices & services >");
-        put("pair_hint4", "Integration hinzufügen > \"E-Ink Dashboard\"", "Add integration > \"E-Ink Dashboard\"");
+        put("pair_hint4", "Integration hinzufügen > \"E-Ink Panel\"", "Add integration > \"E-Ink Panel\"");
         put("pair_ip", "IP-Adresse", "IP address");
         put("pair_code", "Kopplungscode", "Pairing code");
         put("pair_no_wifi", "Kein WLAN", "No Wi-Fi");

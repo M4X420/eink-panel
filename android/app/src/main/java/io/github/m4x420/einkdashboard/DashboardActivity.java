@@ -39,7 +39,7 @@ import java.util.concurrent.Executors;
 public class DashboardActivity extends Activity
         implements DashboardView.Listener, HaLive.Callback, PairingServer.Listener {
 
-    private static final String TAG = "eink-dashboard";
+    private static final String TAG = "eink-panel";
     private static final long PENDING_TIMEOUT_MS = 10000;
     private static final long REPORT_INTERVAL_MS = 5 * 60 * 1000;
 

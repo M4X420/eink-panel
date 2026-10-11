@@ -1,0 +1,20 @@
+{
+  "domain": "eink_panel",
+  "name": "E-Ink Panel",
+  "codeowners": [
+    "@M4X420"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/M4X420/eink-panel",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/M4X420/eink-panel/issues",
+  "requirements": [],
+  "version": "0.3.0",
+  "zeroconf": [
+    "_eink-panel._tcp.local."
+  ]
+}

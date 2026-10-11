@@ -86,7 +86,7 @@ class EinkDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="already_paired_elsewhere")
 
         self._host = host
-        self.context["title_placeholders"] = {"name": f"E-Ink Dashboard ({host})"}
+        self.context["title_placeholders"] = {"name": f"E-Ink Panel ({host})"}
         return await self.async_step_pair()
 
     async def async_step_pair(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -138,7 +138,7 @@ class EinkDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
             errors["base"] = "pairing_failed"
             placeholders["detail"] = str(err)
         else:
-            return self.async_create_entry(title=f"E-Ink Dashboard ({host})", data=data)
+            return self.async_create_entry(title=f"E-Ink Panel ({host})", data=data)
         return None
 
     async def _async_pair(
@@ -147,12 +147,12 @@ class EinkDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
         # Eigener Benutzer ohne Admin-Rechte, nur aus dem lokalen Netz nutzbar: wird der Token im
         # LAN mitgelesen, kann er nur Geraete schalten, aber nichts an HA selbst aendern.
         user = await self.hass.auth.async_create_user(
-            f"E-Ink Dashboard ({host})", group_ids=[GROUP_ID_USER], local_only=True
+            f"E-Ink Panel ({host})", group_ids=[GROUP_ID_USER], local_only=True
         )
         try:
             refresh_token = await self.hass.auth.async_create_refresh_token(
                 user,
-                client_name="E-Ink Dashboard",
+                client_name="E-Ink Panel",
                 token_type=TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN,
                 access_token_expiration=timedelta(days=3650),
             )

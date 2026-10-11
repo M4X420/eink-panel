@@ -1,4 +1,4 @@
-"""E-Ink Dashboard: alte E-Reader (z.B. tolino shine) als HA-Bedienfeld."""
+"""E-Ink Panel: alte E-Reader (z.B. tolino shine) als HA-Bedienfeld."""
 
 from __future__ import annotations
 
@@ -41,8 +41,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: EinkConfigEntry) -> bool
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.data[CONF_DEVICE_ID])},
-        name="E-Ink Dashboard",
-        manufacturer="E-Ink Dashboard",
+        name="E-Ink Panel",
+        manufacturer="E-Ink Panel",
         model=entry.data.get(CONF_MODEL),
         sw_version=entry.data.get(CONF_APP_VERSION),
     )

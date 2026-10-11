@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "E-Ink-Gerät hinzufügen",
-        "description": "Starte die App E-Ink Dashboard auf dem E-Reader. Sie zeigt ihre IP-Adresse und einen Kopplungscode.",
+        "description": "Starte die App E-Ink Panel auf dem E-Reader. Sie zeigt ihre IP-Adresse und einen Kopplungscode.",
         "data": {
           "host": "IP-Adresse des Geräts",
           "code": "Kopplungscode"

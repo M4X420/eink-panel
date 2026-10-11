@@ -1,4 +1,4 @@
-# E-Ink Dashboard
+# E-Ink Panel
 
 Turn an old e-reader into a fast, interactive **Home Assistant control panel**.
 
@@ -10,6 +10,10 @@ device shows is configured **in Home Assistant**, using a normal dashboard.
 Developed and tested on a **tolino shine (1st generation, 2013, Android 2.3.4)**.
 
 > 🇩🇪 **Deutsch:** siehe [unten](#deutsch).
+
+> **Renamed in 0.3.0:** this project was called *E-Ink Dashboard* (`eink_dashboard`) before. That name is already
+> used by [cryptomilk/hass-eink-dashboard](https://github.com/cryptomilk/hass-eink-dashboard), and two integrations
+> with the same folder name overwrite each other in Home Assistant. See [Upgrading from 0.2](#upgrading-from-02).
 
 ## Features
 
@@ -54,19 +58,19 @@ When `adb devices` lists the e-reader, you are ready for the installation.
 
 ### 1. Home Assistant integration
 
-**HACS (recommended):** HACS → ⋮ → *Custom repositories* → add `https://github.com/M4X420/eink-dashboard`
-with type *Integration* → install **E-Ink Dashboard** → restart Home Assistant.
+**HACS (recommended):** HACS → ⋮ → *Custom repositories* → add `https://github.com/M4X420/eink-panel`
+with type *Integration* → install **E-Ink Panel** → restart Home Assistant.
 
-**Manual:** copy `custom_components/eink_dashboard` into your Home Assistant `config/custom_components/`
+**Manual:** copy `custom_components/eink_panel` into your Home Assistant `config/custom_components/`
 folder and restart Home Assistant.
 
 ### 2. App on the e-reader
 
-Download `eink-dashboard-<version>.apk` from the [latest release](https://github.com/M4X420/eink-dashboard/releases/latest)
+Download `eink-panel-<version>.apk` from the [latest release](https://github.com/M4X420/eink-panel/releases/latest)
 and install it, for example with [ADB](https://developer.android.com/tools/adb):
 
 ```bash
-adb install eink-dashboard-0.2.0.apk
+adb install eink-panel-0.3.0.apk
 adb shell am start -n io.github.m4x420.einkdashboard/.DashboardActivity
 ```
 
@@ -74,8 +78,8 @@ The app shows its IP address and a 6-digit pairing code.
 
 ### 3. Pair
 
-Home Assistant shows **"Discovered: E-Ink Dashboard"** under *Settings → Devices & services*.
-Click *Add* and enter the pairing code. If nothing is discovered, use *Add integration → E-Ink Dashboard*
+Home Assistant shows **"Discovered: E-Ink Panel"** under *Settings → Devices & services*.
+Click *Add* and enter the pairing code. If nothing is discovered, use *Add integration → E-Ink Panel*
 and enter IP address and code manually.
 
 During pairing, the integration creates a dedicated Home Assistant user (no admin rights, local network
@@ -84,7 +88,7 @@ only) and hands its token to the device. Deleting the integration unpairs the de
 ### 4. Choose what to show
 
 Create a dashboard for the device (*Settings → Dashboards → Add dashboard*), then select it under
-*E-Ink Dashboard → Configure*. Example:
+*E-Ink Panel → Configure*. Example:
 
 ```yaml
 views:
@@ -127,6 +131,18 @@ Hold the status line at the bottom for 5 seconds to open the menu, then choose
 disabled, not removed, and the app starts on boot. **"Original-Startbildschirm wiederherstellen"** in the
 same menu undoes it.
 
+## Upgrading from 0.2
+
+Version 0.3.0 renamed the integration from `eink_dashboard` to `eink_panel`. Home Assistant sees this as a
+new integration, so the device has to be paired once more:
+
+1. *Settings → Devices & services → E-Ink Dashboard* → delete the entry. This also unpairs the e-reader and
+   removes the Home Assistant user it used.
+2. HACS: remove the old **E-Ink Dashboard** download, then download **E-Ink Panel** (the repository moved to
+   `https://github.com/M4X420/eink-panel`; old links redirect). Restart Home Assistant.
+3. Install `eink-panel-0.3.0.apk` over the old app (`adb install -r`). It keeps its settings.
+4. Pair the discovered device again and pick your dashboard under *E-Ink Panel → Configure*.
+
 ## Security notes
 
 - The device talks to Home Assistant over **unencrypted HTTP**. Anyone who can sniff your LAN or
@@ -139,12 +155,12 @@ same menu undoes it.
 
 ## Troubleshooting
 
-- **"Kein Dashboard ausgewählt" (no dashboard selected):** pick one under *E-Ink Dashboard → Configure*.
+- **"Kein Dashboard ausgewählt" (no dashboard selected):** pick one under *E-Ink Panel → Configure*.
 - **Device not discovered:** both must be in the same network or VLAN, because mDNS does not cross routers.
   Use the manual setup with IP address and code.
 - **Ghosting:** press *Refresh display* on the device page in Home Assistant. The app also does a full
   refresh after every 10 redraws.
-- **Logs on the device:** `adb logcat -s eink-dashboard`
+- **Logs on the device:** `adb logcat -s eink-panel`
 
 ## Building from source
 
@@ -171,9 +187,15 @@ rooting the e-reader, and kiosk mode uses root to disable system components. Use
 
 ## Deutsch
 
-**E-Ink Dashboard** macht aus einem alten E-Reader, zum Beispiel einem **tolino shine**, ein
+**E-Ink Panel** macht aus einem alten E-Reader, zum Beispiel einem **tolino shine**, ein
 interaktives Bedienfeld für Home Assistant. Die App zeigt große Kacheln, die sich live aktualisieren.
 Ein Tipp schaltet Licht, Schalter, Skripte usw.
+
+**Neuer Name ab 0.3.0:** Das Projekt hieß vorher *E-Ink Dashboard*. Den Namen verwendet bereits
+[cryptomilk/hass-eink-dashboard](https://github.com/cryptomilk/hass-eink-dashboard). Zwei Integrationen mit
+demselben Ordnernamen überschreiben sich in Home Assistant gegenseitig. Wer 0.2 nutzt: alten Eintrag in HA
+löschen, in HACS „E-Ink Panel“ installieren, App 0.3.0 drüberinstallieren und neu koppeln
+(Details: [Upgrading from 0.2](#upgrading-from-02)).
 
 **Voraussetzung: gerooteter tolino mit ADB.** Ohne Root lässt sich die App auf einem tolino nicht
 installieren, weil die Telekom-Firmware die Android-Einstellungen ausblendet und USB-Debugging deshalb
@@ -185,12 +207,12 @@ tolino shine 1 mit Firmware 10.5.0 war das nötig). Vorher unbedingt die komplet
 **Kurzanleitung:**
 
 1. Integration über HACS installieren: *Benutzerdefinierte Repositories* →
-   `https://github.com/M4X420/eink-dashboard`, Typ *Integration*. Danach HA neu starten.
-2. APK aus den [Releases](https://github.com/M4X420/eink-dashboard/releases/latest) auf den E-Reader
+   `https://github.com/M4X420/eink-panel`, Typ *Integration*. Danach HA neu starten.
+2. APK aus den [Releases](https://github.com/M4X420/eink-panel/releases/latest) auf den E-Reader
    installieren und starten.
-3. Home Assistant meldet „Neu entdeckt: E-Ink Dashboard“. Auf *Hinzufügen* klicken und den Code vom
+3. Home Assistant meldet „Neu entdeckt: E-Ink Panel“. Auf *Hinzufügen* klicken und den Code vom
    Display eingeben.
-4. Ein eigenes Dashboard mit wenigen Buttons/Kacheln anlegen und unter *E-Ink Dashboard → Konfigurieren*
+4. Ein eigenes Dashboard mit wenigen Buttons/Kacheln anlegen und unter *E-Ink Panel → Konfigurieren*
    auswählen.
 5. Optional: Statuszeile 5 Sekunden gedrückt halten → „Als Startbildschirm einrichten (Root)“.
    Im selben Menü lässt sich die Sprache zwischen Deutsch und Englisch umschalten.

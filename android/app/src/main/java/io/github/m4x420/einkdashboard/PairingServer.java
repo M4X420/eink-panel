@@ -34,7 +34,7 @@ final class PairingServer {
         void onPairingChanged();
     }
 
-    private static final String TAG = "eink-dashboard";
+    private static final String TAG = "eink-panel";
     private static final int SOCKET_TIMEOUT_MS = 5000;
     private static final int MAX_BODY = 8192;
     private static final long WRONG_CODE_DELAY_MS = 2000;

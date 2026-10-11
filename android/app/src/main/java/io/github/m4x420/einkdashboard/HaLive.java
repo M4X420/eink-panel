@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * HA-WebSocket-Protokoll:
- * auth -> eink_dashboard/subscribe (Layout von der HA-Integration, kommt bei jeder Aenderung neu)
+ * auth -> eink_panel/subscribe (Layout von der HA-Integration, kommt bei jeder Aenderung neu)
  *      -> subscribe_entities fuer genau die Entities im Layout (komprimiertes Diff-Format).
  * Viel sparsamer als subscribe_events/state_changed, das JEDE Aenderung im ganzen HA schicken wuerde.
  * Nach jedem Reconnect kommen Layout und voller Zustand ("a") automatisch neu -> kein separater Resync.
@@ -47,7 +47,7 @@ final class HaLive implements WsClient.Listener {
         void onAuthInvalid();
     }
 
-    private static final String TAG = "eink-dashboard";
+    private static final String TAG = "eink-panel";
     private static final long MIN_BACKOFF_MS = 2000;
     private static final long MAX_BACKOFF_MS = 60000;
 
@@ -95,13 +95,13 @@ final class HaLive implements WsClient.Listener {
         ws = null;
     }
 
-    /** Statusmeldung an die Integration (eink_dashboard/report). Main-Thread. */
+    /** Statusmeldung an die Integration (eink_panel/report). Main-Thread. */
     void report(JSONObject payload) {
         WsClient client = ws;
         if (client == null || !ready) return;
         sender.execute(() -> {
             try {
-                payload.put("id", ids.getAndIncrement()).put("type", "eink_dashboard/report");
+                payload.put("id", ids.getAndIncrement()).put("type", "eink_panel/report");
                 client.sendText(payload.toString());
             } catch (Exception e) {
                 Log.w(TAG, "Statusmeldung fehlgeschlagen", e);
@@ -142,7 +142,7 @@ final class HaLive implements WsClient.Listener {
                 layoutSubscriptionId = ids.getAndIncrement();
                 src.sendText(new JSONObject()
                         .put("id", layoutSubscriptionId)
-                        .put("type", "eink_dashboard/subscribe")
+                        .put("type", "eink_panel/subscribe")
                         .toString());
                 ready = true;
                 ui.post(() -> {

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Add e-ink device",
-        "description": "Start the E-Ink Dashboard app on the e-reader. It shows its IP address and a pairing code.",
+        "description": "Start the E-Ink Panel app on the e-reader. It shows its IP address and a pairing code.",
         "data": {
           "host": "IP address of the device",
           "code": "Pairing code"

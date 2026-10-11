@@ -1,6 +1,6 @@
 """Konstanten der E-Ink-Dashboard-Integration."""
 
-DOMAIN = "eink_dashboard"
+DOMAIN = "eink_panel"
 
 # Port des Kopplungsservers in der App auf dem E-Reader.
 DEVICE_PORT = 8124

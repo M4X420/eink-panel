@@ -61,11 +61,11 @@ async def ws_subscribe(
     """
     entry = _entry_for_connection(hass, connection)
     if entry is None:
-        connection.send_error(msg["id"], "not_paired", "No E-Ink Dashboard entry for this user")
+        connection.send_error(msg["id"], "not_paired", "No E-Ink Panel entry for this user")
         return
     runtime = _runtime(entry)
     if runtime is None:
-        connection.send_error(msg["id"], "not_loaded", "E-Ink Dashboard entry is not loaded")
+        connection.send_error(msg["id"], "not_loaded", "E-Ink Panel entry is not loaded")
         return
 
     msg_id = msg["id"]
@@ -130,7 +130,7 @@ def ws_report(
     entry = _entry_for_connection(hass, connection)
     runtime = _runtime(entry) if entry else None
     if entry is None or runtime is None:
-        connection.send_error(msg["id"], "not_paired", "No loaded E-Ink Dashboard entry for this user")
+        connection.send_error(msg["id"], "not_paired", "No loaded E-Ink Panel entry for this user")
         return
 
     runtime.battery = msg.get("battery", runtime.battery)

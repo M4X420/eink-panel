@@ -11,5 +11,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "eink-dashboard"
+rootProject.name = "eink-panel"
 include ':app'
