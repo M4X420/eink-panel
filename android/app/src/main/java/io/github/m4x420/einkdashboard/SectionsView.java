@@ -126,6 +126,7 @@ final class SectionsView extends DashboardView {
             float x = gap;
             int y = contentTop + plan.top[r];
             for (Layout.Cell c : rows[r].cells) {
+                if (c.x >= 0) x = gap + total * c.x;
                 float w = total * c.width;
                 rects[c.tile].set(Math.round(x), y, Math.round(x + w) - gap, y + plan.height[r]);
                 pageOf[c.tile] = plan.page[r];
@@ -152,7 +153,9 @@ final class SectionsView extends DashboardView {
             pref = size == LARGE ? 280 : size == MEDIUM ? 180 : t.icon != null ? 220 : 120;
         }
         if (c.rows > 0) {
-            pref = Math.round(c.rows * HA_ROW + (c.rows - 1) * HA_ROW_GAP);
+            // So flach wie in HA, aber nie flacher, als Icon, Name und Wert untereinander brauchen
+            int content = size == COMPACT && t.icon != null && !t.hideState && !t.weather ? 160 : 0;
+            pref = Math.max(content, Math.round(c.rows * HA_ROW + (c.rows - 1) * HA_ROW_GAP));
             min = Math.min(min, pref);
         }
         return new int[]{min, pref};
@@ -181,10 +184,10 @@ final class SectionsView extends DashboardView {
         return -1;
     }
 
-    /** Hier gibt es keine Statuszeile, das Menue liegt auf der Kopfzeile. */
+    /** Hier gibt es keine Statuszeile, das Menue liegt auf der Kopfzeile (Hoehe wie sonst unten). */
     @Override
     boolean isExitZone(int y) {
-        return y < HEADER_H;
+        return y < HEADER_H + GAP;
     }
 
     @Override
@@ -224,29 +227,31 @@ final class SectionsView extends DashboardView {
         text.setTextAlign(Paint.Align.CENTER);
     }
 
-    /** Datum links, Verbindung neben dem Akku. Offline steht der Grund in der Mitte. */
+    /** Datum links, Verbindung neben dem Akku. Stoerungen stehen in der Mitte. */
     private void drawTopLine(Canvas c) {
         drawHeader(c);
-        boolean live = status.length() == 0;
         text.setTextSize(26);
         float right = batteryPercent < 0 ? getWidth() - GAP
                 : getWidth() - GAP - 66 - text.measureText(batteryLabel()) - 18;
-        drawIcon(c, live ? "wifi" : "wifi-off", right - 17, HEADER_H / 2f, 34, Color.BLACK);
+        drawIcon(c, online ? "wifi" : "wifi-off", right - 17, HEADER_H / 2f, 34, Color.BLACK);
 
         String date = new SimpleDateFormat(L10n.t("date_format"), L10n.locale()).format(new Date());
         text.setTypeface(Typeface.DEFAULT_BOLD);
         left(c, date, GAP, HEADER_H / 2f + 10, 28, getWidth() * 0.45f, Color.BLACK);
-        if (!live) {
+        if (status.length() > 0) {
             float x = GAP + text.measureText(date) + 24;
             text.setTypeface(Typeface.DEFAULT);
             left(c, status, x, HEADER_H / 2f + 9, 22, right - 50 - x, Color.BLACK);
         }
     }
 
-    /** An = schwarz gefuellt. Solange auf HA gewartet wird, schon den erwarteten Zustand zeigen. */
+    /**
+     * An = schwarz gefuellt. Solange auf HA gewartet wird: beim Umschalten schon den erwarteten Zustand
+     * zeigen, bei anderen Aktionen ist er unbekannt, dort nur ein zweiter Rahmen.
+     */
     private int drawBackground(Canvas c, int i, Rect r) {
         if (tiles[i].service == null) return Color.BLACK;
-        boolean active = (states[i] != null && isActive(states[i].state)) != pending[i];
+        boolean active = (states[i] != null && isActive(states[i].state)) != (pending[i] && tiles[i].isToggle());
         float half = u(4) / 2f;
         round.set(r.left + half, r.top + half, r.right - half, r.bottom - half);
         line.setColor(Color.BLACK);
@@ -254,6 +259,11 @@ final class SectionsView extends DashboardView {
         line.setStyle(active ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
         c.drawRoundRect(round, u(24), u(24), line);
         line.setStyle(Paint.Style.STROKE);
+        if (pending[i] && !tiles[i].isToggle()) {
+            round.inset(u(10), u(10));
+            line.setColor(active ? Color.WHITE : Color.BLACK);
+            c.drawRoundRect(round, u(16), u(16), line);
+        }
         return active ? Color.WHITE : Color.BLACK;
     }
 
@@ -269,6 +279,7 @@ final class SectionsView extends DashboardView {
             float cx = r.exactCenterX();
             // Zeilen: Icon, Name, Wert - was fehlt, ruecken die anderen zusammen
             float iconSize = hasIcon ? Math.min(r.height() * 0.42f, r.width() * 0.5f) : 0;
+            if (hasIcon && value != null) iconSize = Math.min(iconSize, r.height() - u(116));
             float block = (hasIcon ? iconSize + u(8) : 0) + u(38) + (value != null ? u(54) : 0);
             float y = r.exactCenterY() - block / 2;
             if (hasIcon) {
@@ -283,7 +294,7 @@ final class SectionsView extends DashboardView {
             return;
         }
 
-        boolean big = size == LARGE && !button;
+        boolean big = size == LARGE && !button && r.height() >= u(200);
         float iconSize = Math.min(r.height() * (big ? 0.8f : 0.5f), big ? u(300) : u(130));
         float x = r.left + (button ? u(24) : 0);
         if (hasIcon) {
@@ -422,13 +433,9 @@ final class SectionsView extends DashboardView {
     private String value(int i) {
         EntityState s = states[i];
         if (tiles[i].hideState && (s == null || !"unavailable".equals(s.state))) return null;
-        // Messwerte auf eine Nachkommastelle und mit dem Komma der Sprache
-        if (s != null && s.state != null && s.unit != null && s.state.indexOf('.') >= 0) {
-            try {
-                return String.format(L10n.locale(), "%.1f", Double.parseDouble(s.state)) + " " + s.unit;
-            } catch (NumberFormatException e) {
-                // kein Messwert, unveraendert anzeigen
-            }
+        if (s != null && s.state != null && s.unit != null) {
+            String number = Numbers.format(s.state, s.unit, tiles[i].precision, L10n.locale());
+            if (number != null) return number + " " + s.unit;
         }
         return formatValue(s);
     }

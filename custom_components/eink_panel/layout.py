@@ -4,8 +4,10 @@ Das Geraet bekommt: {"columns": n, "tiles": [{"entity_id", "name"?, "action"?}],
 action = {"domain", "service", "data"} oder fehlt (reine Anzeige).
 
 Bei Ansichten mit Sections kommt die Anordnung dazu (aeltere App-Versionen ignorieren sie):
-  "sections": [{"rows": [{"heading": text} | {"cells": [{"tile": index, "w": 1-12, "rows"?}], "list"?}]}]
-und die Kacheln haben zusaetzlich "icon"?, "hide_state"? und "weather"? ({"current", "forecast"?, "slots"?}).
+  "sections": [{"rows": [{"heading": text} | {"cells": [{"tile": index, "w": 1-12, "x"?, "rows"?}], "list"?}]}]
+und die Kacheln haben zusaetzlich "icon"?, "hide_state"?, "precision"? und
+  "weather"? ({"current", "forecast"?, "slots"?}).
+  "x" (Spalte 0-12) steht nur da, wo links davon eine Luecke ist.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 
 from .const import CONF_DASHBOARD
 
@@ -65,13 +68,6 @@ async def async_build_layout(hass: HomeAssistant, entry: ConfigEntry) -> dict[st
         return _build_sections(hass, view)
 
     cards = list(view.get("cards") or [])
-    for section in view.get("sections") or []:
-        cards.extend(section.get("cards") or [])
-
-    columns = DEFAULT_COLUMNS
-    if len(cards) == 1 and cards[0].get("type") == "grid":
-        columns = cards[0].get("columns", DEFAULT_COLUMNS)
-
     tiles: list[dict[str, Any]] = []
     for card in cards:
         _collect(card, tiles)
@@ -82,9 +78,17 @@ async def async_build_layout(hass: HomeAssistant, entry: ConfigEntry) -> dict[st
         _LOGGER.info("Dashboard %s hat %d Kacheln, zeige nur %d", url_path, len(tiles), MAX_TILES)
 
     return {
-        "columns": max(1, min(int(columns), MAX_COLUMNS)),
+        "columns": _columns(cards),
         "tiles": tiles[:MAX_TILES],
     }
+
+
+def _columns(cards: list[Any]) -> int:
+    """Spalten fuer das einfache Raster: die einer einzelnen grid-Karte, sonst der Standard."""
+    columns: Any = None
+    if len(cards) == 1 and isinstance(cards[0], dict) and cards[0].get("type") == "grid":
+        columns = _number(cards[0].get("columns"))
+    return max(1, min(int(columns or DEFAULT_COLUMNS), MAX_COLUMNS))
 
 
 # Raster einer Section wie in HA: 12 Spalten, Standardbreite je Kartentyp, alles andere volle Breite.
@@ -111,27 +115,65 @@ DEVICE_CLASS_ICONS = {
 
 
 class _Flow:
-    """Ordnet Karten wie das HA-Raster: nebeneinander, solange 12 Spalten reichen, sonst neue Zeile."""
+    """Ordnet Karten wie das HA-Raster: nebeneinander, solange die Spalten reichen, sonst neue Zeile.
 
-    def __init__(self) -> None:
+    Schmale Stapel sind Bloecke aus mehreren Zeilen und stehen mit ihren Nachbarn in einem Band.
+    """
+
+    def __init__(self, columns: float = GRID_COLUMNS) -> None:
         self.rows: list[dict[str, Any]] = []
-        self._cells: list[dict[str, Any]] = []
+        self._columns = columns
+        # Aktuelles Band: je Zeile die Zellen mit ihrer Startspalte
+        self._band: list[list[tuple[float, dict[str, Any]]]] = []
+        self._headings: list[dict[str, Any]] = []
+        self._lists: list[dict[str, Any]] = []
         self._used = 0.0
 
     def cell(self, cell: dict[str, Any]) -> None:
-        if self._used + cell["w"] > GRID_COLUMNS + 0.05:
+        self.block(cell["w"], [{"cells": [cell]}])
+
+    def block(self, width: float, rows: list[dict[str, Any]]) -> None:
+        if self._used + width > self._columns + 0.05:
             self.flush()
-        self._cells.append(cell)
-        self._used += cell["w"]
+        level = 0
+        for index, row in enumerate(rows):
+            # Ueberschriften und Listen brauchen die ganze Breite: vor bzw. hinter das Band.
+            if "heading" in row:
+                before_list = index + 1 < len(rows) and rows[index + 1].get("list")
+                (self._lists if before_list else self._headings).append(row)
+            elif row.get("list"):
+                self._lists.append(row)
+            else:
+                if level == len(self._band):
+                    self._band.append([])
+                x = 0.0
+                for cell in row["cells"]:
+                    x = cell.get("x", x)
+                    self._band[level].append((self._used + x, cell))
+                    x += cell["w"]
+                level += 1
+        self._used += width
 
     def row(self, row: dict[str, Any]) -> None:
         self.flush()
         self.rows.append(row)
 
     def flush(self) -> None:
-        if self._cells:
-            self.rows.append({"cells": self._cells})
-        self._cells = []
+        self.rows.extend(self._headings)
+        for band_row in self._band:
+            cells: list[dict[str, Any]] = []
+            end = 0.0
+            for x, cell in band_row:
+                cell.pop("x", None)
+                if x - end > 0.05:
+                    cell["x"] = round(x, 2)
+                cells.append(cell)
+                end = x + cell["w"]
+            self.rows.append({"cells": cells})
+        self.rows.extend(self._lists)
+        self._band = []
+        self._headings = []
+        self._lists = []
         self._used = 0.0
 
 
@@ -150,7 +192,9 @@ def _build_sections(hass: HomeAssistant, view: dict[str, Any]) -> dict[str, Any]
             sections.append({"rows": flow.rows})
     if not tiles:
         return _error("no_tiles")
-    return {"columns": DEFAULT_COLUMNS, "tiles": tiles, "sections": sections}
+    # columns ist nur noch fuer App-Versionen vor 0.4.0, die "sections" nicht kennen.
+    columns = _columns([card for cards in blocks for card in cards or []])
+    return {"columns": columns, "tiles": tiles, "sections": sections}
 
 
 def _place(
@@ -168,24 +212,28 @@ def _place(
             flow.row({"heading": heading})
         return
 
-    if card_type in STACK_CARDS or card_type == "entities":
-        if title := _text(card.get("title")):
-            flow.row({"heading": title})
-
+    title = _text(card.get("title"))
     if card_type in STACK_CARDS:
         children = card.get("cards") or []
         full = width >= GRID_COLUMNS
         if full:
             flow.flush()
+        block_width = width
+        target = flow if full else _Flow(block_width)
+        if title:
+            target.row({"heading": title})
         if card_type == "horizontal-stack":
             width = width / max(1, len(children))
         elif card_type == "grid":
             width = width / max(1, _number(card.get("columns")) or 3)
         for child in children:
-            _place(hass, child, flow, tiles, width)
-        if full:
-            flow.flush()
+            _place(hass, child, target, tiles, width)
+        target.flush()
+        if not full and target.rows:
+            flow.block(block_width, target.rows)
     elif card_type == "entities":
+        if title:
+            flow.row({"heading": title})
         for row in card.get("entities") or []:
             row = {"entity": row} if isinstance(row, str) else row
             if isinstance(row, dict) and row.get("entity") and len(tiles) < MAX_TILES:
@@ -240,12 +288,23 @@ def _styled_tile(hass: HomeAssistant, card: dict[str, Any], width: float) -> dic
     ):
         tile["hide_state"] = True
 
+    if (precision := _precision(hass, entity_id)) is not None:
+        tile["precision"] = precision
+
     icon = _text(card.get("icon"))
     if icon is None and ("action" in tile or width > COMPACT_WIDTH):
         icon = _default_icon(hass, entity_id, domain)
     if icon and icon.startswith("mdi:") and card.get("show_icon") is not False:
         tile["icon"] = icon[4:]
     return tile
+
+
+def _precision(hass: HomeAssistant, entity_id: str) -> int | None:
+    """Nachkommastellen wie in HA: vom Nutzer eingestellt, sonst die Empfehlung der Integration."""
+    entry = er.async_get(hass).async_get(entity_id)
+    options = entry.options.get("sensor", {}) if entry else {}
+    precision = options.get("display_precision")
+    return options.get("suggested_display_precision") if precision is None else precision
 
 
 def _default_icon(hass: HomeAssistant, entity_id: str, domain: str) -> str | None:

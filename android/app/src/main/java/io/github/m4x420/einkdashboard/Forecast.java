@@ -11,6 +11,7 @@ final class Forecast {
     final String condition;
     private final String date;
     private final int hour;
+    private final boolean night;
     private final double high;
     private final double low;
 
@@ -18,6 +19,7 @@ final class Forecast {
         condition = o.optString("condition", "");
         date = o.getString("date");
         hour = o.optInt("hour", -1);
+        night = o.optBoolean("night");
         high = o.optDouble("temp", Double.NaN);
         low = o.optDouble("low", Double.NaN);
     }
@@ -28,9 +30,27 @@ final class Forecast {
         return result;
     }
 
-    /** "14 Uhr", "Heute", "Morgen" oder der Wochentag. */
+    /** Zeigen beide dasselbe an? */
+    static boolean same(Forecast[] a, Forecast[] b) {
+        if (a == null || b == null || a.length != b.length) return false;
+        for (int i = 0; i < a.length; i++) {
+            Forecast x = a[i];
+            Forecast y = b[i];
+            if (x.hour != y.hour || x.night != y.night || !x.date.equals(y.date) || !x.condition.equals(y.condition)
+                    || !x.temperatures().equals(y.temperatures())) return false;
+        }
+        return true;
+    }
+
+    /** "14 Uhr", "Heute", "Morgen" oder der Wochentag, nachts mit Zusatz ("Heute Nacht"). */
     String label() {
         if (hour >= 0) return L10n.t("hour", hour);
+        String day = dayLabel();
+        if (!night) return day;
+        return day.equals(L10n.t("today")) ? L10n.t("tonight") : L10n.t("night", day);
+    }
+
+    private String dayLabel() {
         String[] p = date.split("-");
         Calendar day = Calendar.getInstance();
         day.clear();

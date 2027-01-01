@@ -25,9 +25,10 @@ Developed and tested on a **tolino shine (1st generation, 2013, Android 2.3.4)**
 - **Pages:** if not all tiles fit on the screen (about 8 per page with 2 columns), two arrow buttons at the bottom switch pages.
 - **Your layout:** *sections* dashboards keep their rows, card widths, headings and icons (0.4.0).
 - **Weather:** current conditions plus daily or hourly forecast (0.4.0).
-- **Front light:** 30 % on touch, off after 15 seconds. The first touch in the dark only turns on the light (0.4.0).
+- **Front light:** turns on when touched and off again after 15 seconds; the first touch in the dark only turns on
+  the light. Brightness, delay and on/off can be set in the [device menu](#device-menu) (0.4.0).
 - **Battery level** of the e-reader in the top right corner.
-- **German and English:** switch the language in the device menu (hold the status line for 5 seconds).
+- **German and English:** switch the language in the device menu (hold the [status line](#device-menu) for 5 seconds).
 - **Made for e-ink:** black/white tiles, batched redraws, a real hardware full refresh (GC16) against ghosting on Freescale i.MX devices, and a fallback flash on others.
 - **Kiosk mode (root):** the app replaces the stock home screen and starts on boot.
 - **Tiny:** no dependencies, around 700 KB APK (mostly the icon font), runs on 256 MB RAM.
@@ -145,9 +146,17 @@ visibility conditions. Dashboards without sections look the same as before.
 | `perform-action` / `call-service` | the configured action including `data` and `target` |
 | `none`, `navigate`, `url`, … | display only |
 
+### Device menu
+
+The menu is hidden on purpose. Hold the status line at the bottom for 5 seconds; with a *sections* dashboard,
+hold the top line with date and battery instead. If the front light is off, tap once first. The menu offers
+unpairing, kiosk mode, *Background light* (only on devices with a supported front light), language and the
+Android settings. With *Light on touch* off, the display always stays dark. On the tolino vision 4 HD,
+the light button on the device switches the same setting.
+
 ### 5. Kiosk mode (optional, root)
 
-Hold the status line at the bottom for 5 seconds to open the menu, then choose
+Open the [device menu](#device-menu), then choose
 **"Als Startbildschirm einrichten (Root)"** and confirm the Superuser prompt. The stock home screen is
 disabled, not removed, and the app starts on boot. **"Original-Startbildschirm wiederherstellen"** in the
 same menu undoes it.
@@ -235,7 +244,8 @@ tolino shine 1 mit Firmware 10.5.0 war das nötig). Vorher unbedingt die komplet
    Display eingeben.
 4. Ein eigenes Dashboard mit wenigen Buttons/Kacheln anlegen und unter *E-Ink Panel → Konfigurieren*
    auswählen.
-5. Optional: Statuszeile 5 Sekunden gedrückt halten → „Als Startbildschirm einrichten (Root)“.
+5. Optional: Gerätemenü öffnen (Statuszeile unten, bei *Sections* die Zeile mit Datum und Akku oben,
+   5 Sekunden gedrückt halten) → „Als Startbildschirm einrichten (Root)“.
    Im selben Menü lässt sich die Sprache zwischen Deutsch und Englisch umschalten.
 
 Passen nicht alle Kacheln auf den Bildschirm, blättert man mit den Pfeiltasten unten. Oben rechts
@@ -246,7 +256,9 @@ steht der Akkustand des E-Readers.
 - **Layout aus dem Dashboard:** In einer Ansicht vom Typ *Sections* bestimmen Kartenbreite, Überschriften und
   Icons das Aussehen. Jede neue Section ergibt eine Trennlinie ([Regeln](#sections-layout-040)).
 - **Wetter:** Die Karte `weather-forecast` zeigt das aktuelle Wetter und die Vorhersage.
-- **Licht:** 30 % bei Berührung, nach 15 Sekunden aus. Im Dunkeln schaltet der erste Tipp nur das Licht ein.
+- **Licht:** Geht bei Berührung an und nach 15 Sekunden wieder aus. Im Dunkeln schaltet der erste Tipp nur das
+  Licht ein. Helligkeit, Dauer und An/Aus stehen im Gerätemenü unter *Hintergrundlicht*. Der Lichtknopf am
+  tolino vision 4 HD schaltet die Funktion ebenfalls an und aus.
 
 **Wichtig:** Der E-Reader braucht im Heimnetz Zugriff auf Home Assistant per **HTTP**
 (z.B. `http://192.168.2.10:8123`), weil alte Android-Versionen kein modernes HTTPS können.

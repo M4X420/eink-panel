@@ -26,11 +26,14 @@ final class Layout {
         final int tile;
         /** Anteil an der Bildschirmbreite, 0..1 */
         final float width;
+        /** Linker Rand, 0..1, oder negativ = direkt neben der vorigen Zelle */
+        final float x;
         /** Hoehe in HA-Rasterzeilen oder 0 = automatisch */
         final float rows;
 
-        Cell(int tile, float width, float rows) {
+        Cell(int tile, float x, float width, float rows) {
             this.tile = tile;
+            this.x = x;
             this.width = width;
             this.rows = rows;
         }
@@ -60,7 +63,8 @@ final class Layout {
                     JSONObject cell = cellArr.getJSONObject(c);
                     int tile = cell.getInt("tile");
                     if (tile < 0 || tile >= tileCount) throw new JSONException("tile " + tile);
-                    cells[c] = new Cell(tile, (float) cell.getDouble("w") / 12f, (float) cell.optDouble("rows", 0));
+                    cells[c] = new Cell(tile, (float) cell.optDouble("x", -1) / 12f,
+                            (float) cell.getDouble("w") / 12f, (float) cell.optDouble("rows", 0));
                 }
                 rows.add(new Row(s, null, cells, row.optBoolean("list")));
             }

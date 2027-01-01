@@ -17,6 +17,8 @@ final class Tile {
     /** Icon-Name ohne "mdi:" oder null */
     final String icon;
     final boolean hideState;
+    /** Nachkommastellen laut HA oder -1 */
+    final int precision;
     /** Wetterkarte: aktuelles Wetter zeigen, Art der Vorhersage ("daily", "hourly") oder null, Anzahl. */
     final boolean weather;
     final boolean current;
@@ -31,11 +33,17 @@ final class Tile {
         this.data = data;
         icon = o.optString("icon", null);
         hideState = o.optBoolean("hide_state");
+        precision = o.optInt("precision", -1);
         JSONObject w = o.optJSONObject("weather");
         weather = w != null;
         current = w != null && w.optBoolean("current", true);
         forecast = w != null ? w.optString("forecast", null) : null;
         slots = w != null ? w.optInt("slots", 3) : 0;
+    }
+
+    /** Schaltet um, der neue Zustand ist also schon beim Tippen absehbar. */
+    boolean isToggle() {
+        return "toggle".equals(service);
     }
 
     static String forecastKey(String entityId, String kind) {

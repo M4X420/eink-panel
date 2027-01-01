@@ -9,7 +9,8 @@ import android.util.Log;
 /**
  * Die Tolino-Firmware schlaeft nach dem normalen Bildschirm-Timeout ein, auch wenn
  * FLAG_KEEP_SCREEN_ON gesetzt ist. Solange das Panel sichtbar ist, wird der Timeout deshalb
- * abgeschaltet und danach auf den alten Wert zurueckgestellt.
+ * abgeschaltet und danach auf den alten Wert zurueckgestellt. Der gemerkte Wert zeigt zugleich an,
+ * dass die Abschaltung von uns stammt: "nie" vom Nutzer selbst bleibt unangetastet.
  */
 final class ScreenTimeout {
     private static final String TAG = "eink-panel";
@@ -28,15 +29,16 @@ final class ScreenTimeout {
     void disable() {
         if (!Eink.available()) return;
         int current = Settings.System.getInt(resolver, Settings.System.SCREEN_OFF_TIMEOUT, DEFAULT_MS);
-        // Nach einem Absturz steht noch NEVER drin: den gemerkten Originalwert dann nicht ueberschreiben.
+        // Vom Nutzer so gewollt, oder nach einem Absturz noch von uns: dann steht der Originalwert schon fest.
         if (current == NEVER) return;
         prefs.edit().putInt(KEY, current).commit();
         put(NEVER);
     }
 
     void restore() {
-        if (!Eink.available()) return;
+        if (!Eink.available() || !prefs.contains(KEY)) return;
         put(prefs.getInt(KEY, DEFAULT_MS));
+        prefs.edit().remove(KEY).commit();
     }
 
     private void put(int ms) {

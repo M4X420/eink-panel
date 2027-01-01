@@ -35,6 +35,8 @@ final class L10n {
         // Wetter
         put("today", "Heute", "Today");
         put("tomorrow", "Morgen", "Tomorrow");
+        put("tonight", "Heute Nacht", "Tonight");
+        put("night", "%s Nacht", "%s night");
         put("hour", "%d Uhr", "%d:00");
         put("from_to", "%d bis %d°", "%d to %d°");
         put("weather_clear-night", "Klar", "Clear");
@@ -92,6 +94,20 @@ final class L10n {
         // Absichtlich in der jeweils ANDEREN Sprache: so findet man den Punkt auch,
         // wenn man die aktuelle Sprache nicht lesen kann.
         put("menu_language", "Language: English", "Sprache: Deutsch");
+        put("menu_light", "Hintergrundlicht", "Background light");
+        put("light_enabled", "Licht bei Berührung: %s", "Light on touch: %s");
+        put("light_yes", "An", "On");
+        put("light_no", "Aus", "Off");
+        put("light_percent", "Helligkeit: %s", "Brightness: %s");
+        put("light_percent_title", "Helligkeit", "Brightness");
+        put("light_seconds", "Ausschalten nach: %s", "Turn off after: %s");
+        put("light_seconds_title", "Ausschalten nach", "Turn off after");
+        put("light_done", "Fertig", "Done");
+        put("percent", "%d %%", "%d%%");
+        put("seconds", "%d Sekunden", "%d seconds");
+        put("minute", "%d Minute", "%d minute");
+        put("minutes", "%d Minuten", "%d minutes");
+        put("never", "Nie", "Never");
         put("menu_settings", "Android-Einstellungen", "Android settings");
         put("menu_cancel", "Abbrechen", "Cancel");
         put("unpair_confirm",

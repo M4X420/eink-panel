@@ -50,6 +50,7 @@ class DashboardView extends View {
     private final Path arrowPath = new Path();
     private final Rect rect = new Rect();
     String status = "";
+    boolean online;
     int batteryPercent = -1;
     private boolean charging;
     private boolean flashing;
@@ -57,6 +58,7 @@ class DashboardView extends View {
     private int downNav;
     private Listener listener;
     private final Runnable exitGesture = () -> {
+        downIndex = -1; // das Loslassen soll nicht noch eine Kachel ausloesen
         if (listener != null) listener.onExitGesture();
     };
 
@@ -112,6 +114,13 @@ class DashboardView extends View {
         return true;
     }
 
+    /** Steht die Verbindung zu HA? @return true, wenn sich das geaendert hat. */
+    boolean setOnline(boolean online) {
+        if (online == this.online) return false;
+        this.online = online;
+        return true;
+    }
+
     /** @return true, wenn sich die Anzeige aendert. */
     boolean setBattery(int percent, boolean charging) {
         if (percent == batteryPercent && charging == this.charging) return false;
@@ -120,7 +129,7 @@ class DashboardView extends View {
         return true;
     }
 
-    /** true: eigene Kopfzeile, setStatus bekommt dann nur Stoerungen (leer = verbunden). */
+    /** true: eigene Kopfzeile, setStatus bekommt dann nur Stoerungen (leer = alles in Ordnung). */
     boolean isStyled() {
         return false;
     }
