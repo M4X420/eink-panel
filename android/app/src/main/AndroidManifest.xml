@@ -6,6 +6,8 @@
     <!-- mDNS: Home Assistant findet das Geraet automatisch -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Bildschirm-Timeout abschalten, solange das Panel sichtbar ist (siehe ScreenTimeout) -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
 
     <application
         android:label="E-Ink Panel"

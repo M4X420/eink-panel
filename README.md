@@ -7,7 +7,8 @@ WebSocket API and draws a few large, high-contrast tiles. Tap a tile to toggle a
 script, and see state changes live without page reloads and without screenshots. What the
 device shows is configured **in Home Assistant**, using a normal dashboard.
 
-Developed and tested on a **tolino shine (1st generation, 2013, Android 2.3.4)**.
+Developed on a **tolino shine (1st generation, 2013, Android 2.3.4)**. Version 0.4.0 was tested on a
+**tolino vision 4 HD (Android 4.4.2)**, but not yet on the shine.
 
 > 🇩🇪 **Deutsch:** siehe [unten](#deutsch).
 
@@ -23,17 +24,21 @@ Developed and tested on a **tolino shine (1st generation, 2013, Android 2.3.4)**
 - **Easy pairing:** Home Assistant discovers the device (zeroconf). Enter the code shown on the display and you're done. No tokens to type.
 - **Device in Home Assistant:** battery, charging, Wi-Fi signal and connectivity sensors; buttons for *Refresh display* and *Reload dashboard*.
 - **Pages:** if not all tiles fit on the screen (about 8 per page with 2 columns), two arrow buttons at the bottom switch pages.
+- **Your layout:** *sections* dashboards keep their rows, card widths, headings and icons (0.4.0).
+- **Weather:** current conditions plus daily or hourly forecast (0.4.0).
+- **Front light:** turns on when touched and off again after 15 seconds; the first touch in the dark only turns on
+  the light. Brightness, delay and on/off can be set in the [device menu](#device-menu) (0.4.0).
 - **Battery level** of the e-reader in the top right corner.
-- **German and English:** switch the language in the device menu (hold the status line for 5 seconds).
+- **German and English:** switch the language in the device menu (hold the [status line](#device-menu) for 5 seconds).
 - **Made for e-ink:** black/white tiles, batched redraws, a real hardware full refresh (GC16) against ghosting on Freescale i.MX devices, and a fallback flash on others.
 - **Kiosk mode (root):** the app replaces the stock home screen and starts on boot.
-- **Tiny:** no dependencies, around 50 KB APK, runs on 256 MB RAM.
+- **Tiny:** no dependencies, around 700 KB APK (mostly the icon font), runs on 256 MB RAM.
 
 ## Requirements
 
 | | |
 |---|---|
-| E-reader | Android 2.3 (API 9) or newer with Wi-Fi, **rooted, with ADB access**. Tested: tolino shine 1. |
+| E-reader | Android 2.3 (API 9) or newer with Wi-Fi, **rooted, with ADB access**. Tested: tolino vision 4 HD (0.4.0), tolino shine 1 (up to 0.3.0). |
 | Home Assistant | 2025.2 or newer |
 | Network | The device must reach Home Assistant via **plain HTTP in your LAN**, e.g. `http://192.168.1.10:8123`. Old Android cannot do modern TLS. A reverse proxy for external HTTPS access is fine, as long as port 8123 is reachable via HTTP inside the LAN. |
 
@@ -116,6 +121,24 @@ views:
 view layout works too. Only the first view is used, with up to 48 tiles; they are split into pages
 when they don't fit on the screen.
 
+#### Sections layout (0.4.0)
+
+In a view of type *sections*, the dashboard determines the look:
+
+| In the dashboard | On the device |
+|---|---|
+| card width | full width = large, half = medium, a third or less = compact |
+| new section | divider line |
+| `heading` card | title |
+| card with a tap action | framed button, black when on |
+| card without a tap action | plain value without a frame |
+| `icon` (`mdi:…`) | shown as set; buttons and cards from half width get a default icon if none is set |
+| `weather-forecast` card | current weather and forecast (`forecast_type: daily` or `hourly`, `forecast_slots` up to 6) |
+| `entities` card | list |
+
+For three cards side by side, use a `horizontal-stack`. Not supported: charts, images, markdown, sliders and
+visibility conditions. Dashboards without sections look the same as before.
+
 **Tap actions:**
 
 | Configuration | On tap |
@@ -124,9 +147,17 @@ when they don't fit on the screen.
 | `perform-action` / `call-service` | the configured action including `data` and `target` |
 | `none`, `navigate`, `url`, … | display only |
 
+### Device menu
+
+The menu is hidden on purpose. Hold the status line at the bottom for 5 seconds; with a *sections* dashboard,
+hold the top line with date and battery instead. If the front light is off, tap once first. The menu offers
+unpairing, kiosk mode, *Background light* (only on devices with a supported front light), language and the
+Android settings. With *Light on touch* off, the display always stays dark. On the tolino vision 4 HD,
+the light button on the device switches the same setting.
+
 ### 5. Kiosk mode (optional, root)
 
-Hold the status line at the bottom for 5 seconds to open the menu, then choose
+Open the [device menu](#device-menu), then choose
 **"Als Startbildschirm einrichten (Root)"** and confirm the Superuser prompt. The stock home screen is
 disabled, not removed, and the app starts on boot. **"Original-Startbildschirm wiederherstellen"** in the
 same menu undoes it.
@@ -189,7 +220,8 @@ rooting the e-reader, and kiosk mode uses root to disable system components. Use
 
 **E-Ink Panel** macht aus einem alten E-Reader, zum Beispiel einem **tolino shine**, ein
 interaktives Bedienfeld für Home Assistant. Die App zeigt große Kacheln, die sich live aktualisieren.
-Ein Tipp schaltet Licht, Schalter, Skripte usw.
+Ein Tipp schaltet Licht, Schalter, Skripte usw. Version 0.4.0 ist auf einem **tolino vision 4 HD** getestet,
+auf dem tolino shine 1 bisher nur Version 0.3.0.
 
 **Neuer Name ab 0.3.0:** Das Projekt hieß vorher *E-Ink Dashboard*. Den Namen verwendet bereits
 [cryptomilk/hass-eink-dashboard](https://github.com/cryptomilk/hass-eink-dashboard). Zwei Integrationen mit
@@ -214,11 +246,21 @@ tolino shine 1 mit Firmware 10.5.0 war das nötig). Vorher unbedingt die komplet
    Display eingeben.
 4. Ein eigenes Dashboard mit wenigen Buttons/Kacheln anlegen und unter *E-Ink Panel → Konfigurieren*
    auswählen.
-5. Optional: Statuszeile 5 Sekunden gedrückt halten → „Als Startbildschirm einrichten (Root)“.
+5. Optional: Gerätemenü öffnen (Statuszeile unten, bei *Sections* die Zeile mit Datum und Akku oben,
+   5 Sekunden gedrückt halten) → „Als Startbildschirm einrichten (Root)“.
    Im selben Menü lässt sich die Sprache zwischen Deutsch und Englisch umschalten.
 
 Passen nicht alle Kacheln auf den Bildschirm, blättert man mit den Pfeiltasten unten. Oben rechts
 steht der Akkustand des E-Readers.
+
+**Neu in 0.4.0:**
+
+- **Layout aus dem Dashboard:** In einer Ansicht vom Typ *Sections* bestimmen Kartenbreite, Überschriften und
+  Icons das Aussehen. Jede neue Section ergibt eine Trennlinie ([Regeln](#sections-layout-040)).
+- **Wetter:** Die Karte `weather-forecast` zeigt das aktuelle Wetter und die Vorhersage.
+- **Licht:** Geht bei Berührung an und nach 15 Sekunden wieder aus. Im Dunkeln schaltet der erste Tipp nur das
+  Licht ein. Helligkeit, Dauer und An/Aus stehen im Gerätemenü unter *Hintergrundlicht*. Der Lichtknopf am
+  tolino vision 4 HD schaltet die Funktion ebenfalls an und aus.
 
 **Wichtig:** Der E-Reader braucht im Heimnetz Zugriff auf Home Assistant per **HTTP**
 (z.B. `http://192.168.2.10:8123`), weil alte Android-Versionen kein modernes HTTPS können.
