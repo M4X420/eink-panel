@@ -11,6 +11,10 @@ Developed and tested on a **tolino shine (1st generation, 2013, Android 2.3.4)**
 
 > 🇩🇪 **Deutsch:** siehe [unten](#deutsch).
 
+> **This fork (0.4.0)** adds the [sections layout](#sections-layout-040), weather and front light control. It has no
+> releases or HACS setup of its own: copy the integration manually and [build the app](#building-from-source). The
+> HACS and release links below lead to the original project without these features.
+
 > **Renamed in 0.3.0:** this project was called *E-Ink Dashboard* (`eink_dashboard`) before. That name is already
 > used by [cryptomilk/hass-eink-dashboard](https://github.com/cryptomilk/hass-eink-dashboard), and two integrations
 > with the same folder name overwrite each other in Home Assistant. See [Upgrading from 0.2](#upgrading-from-02).
@@ -23,11 +27,14 @@ Developed and tested on a **tolino shine (1st generation, 2013, Android 2.3.4)**
 - **Easy pairing:** Home Assistant discovers the device (zeroconf). Enter the code shown on the display and you're done. No tokens to type.
 - **Device in Home Assistant:** battery, charging, Wi-Fi signal and connectivity sensors; buttons for *Refresh display* and *Reload dashboard*.
 - **Pages:** if not all tiles fit on the screen (about 8 per page with 2 columns), two arrow buttons at the bottom switch pages.
+- **Your layout:** *sections* dashboards keep their rows, card widths, headings and icons (0.4.0).
+- **Weather:** current conditions plus daily or hourly forecast (0.4.0).
+- **Front light:** 30 % on touch, off after 15 seconds. The first touch in the dark only turns on the light (0.4.0).
 - **Battery level** of the e-reader in the top right corner.
 - **German and English:** switch the language in the device menu (hold the status line for 5 seconds).
 - **Made for e-ink:** black/white tiles, batched redraws, a real hardware full refresh (GC16) against ghosting on Freescale i.MX devices, and a fallback flash on others.
 - **Kiosk mode (root):** the app replaces the stock home screen and starts on boot.
-- **Tiny:** no dependencies, around 50 KB APK, runs on 256 MB RAM.
+- **Tiny:** no dependencies, around 700 KB APK (mostly the icon font), runs on 256 MB RAM.
 
 ## Requirements
 
@@ -115,6 +122,24 @@ views:
 `entity`. These can be nested in `grid`, `vertical-stack` and `horizontal-stack`, and the *sections*
 view layout works too. Only the first view is used, with up to 48 tiles; they are split into pages
 when they don't fit on the screen.
+
+#### Sections layout (0.4.0)
+
+In a view of type *sections*, the dashboard determines the look:
+
+| In the dashboard | On the device |
+|---|---|
+| card width | full width = large, half = medium, a third or less = compact |
+| new section | divider line |
+| `heading` card | title |
+| card with a tap action | framed button, black when on |
+| card without a tap action | plain value without a frame |
+| `icon` (`mdi:…`) | shown as set; buttons and cards from half width get a default icon if none is set |
+| `weather-forecast` card | current weather and forecast (`forecast_type: daily` or `hourly`, `forecast_slots` up to 6) |
+| `entities` card | list |
+
+For three cards side by side, use a `horizontal-stack`. Not supported: charts, images, markdown, sliders and
+visibility conditions. Dashboards without sections look the same as before.
 
 **Tap actions:**
 
@@ -219,6 +244,16 @@ tolino shine 1 mit Firmware 10.5.0 war das nötig). Vorher unbedingt die komplet
 
 Passen nicht alle Kacheln auf den Bildschirm, blättert man mit den Pfeiltasten unten. Oben rechts
 steht der Akkustand des E-Readers.
+
+**Neu in diesem Fork (0.4.0):**
+
+- **Layout aus dem Dashboard:** In einer Ansicht vom Typ *Sections* bestimmen Kartenbreite, Überschriften und
+  Icons das Aussehen. Jede neue Section ergibt eine Trennlinie ([Regeln](#sections-layout-040)).
+- **Wetter:** Die Karte `weather-forecast` zeigt das aktuelle Wetter und die Vorhersage.
+- **Licht:** 30 % bei Berührung, nach 15 Sekunden aus. Im Dunkeln schaltet der erste Tipp nur das Licht ein.
+
+Der Fork hat keine eigenen Releases: Integration von Hand kopieren und die App selbst bauen. Die Links in der
+Kurzanleitung führen zum Original ohne diese Funktionen.
 
 **Wichtig:** Der E-Reader braucht im Heimnetz Zugriff auf Home Assistant per **HTTP**
 (z.B. `http://192.168.2.10:8123`), weil alte Android-Versionen kein modernes HTTPS können.
