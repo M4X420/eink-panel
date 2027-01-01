@@ -37,8 +37,14 @@ final class HaLive implements WsClient.Listener {
         /** Befehl aus HA, z.B. "full_refresh". */
         void onCommand(String command);
 
-        /** Neues Layout. error != null (z.B. "no_dashboard") -> tiles ist leer. */
-        void onLayout(Tile[] tiles, int columns, String error);
+        /**
+         * Neues Layout. error != null (z.B. "no_dashboard") -> tiles ist leer.
+         * layout == null -> Dashboard ohne Sections, einfaches Raster mit columns Spalten.
+         */
+        void onLayout(Tile[] tiles, Layout layout, int columns, String error);
+
+        /** key: siehe Tile.forecastKey() */
+        void onForecast(String key, Forecast[] items);
 
         /** key: L10n-Schluessel, z.B. "status_live"; args fuer die Platzhalter. */
         void onLiveStatus(String key, Object... args);
@@ -165,7 +171,7 @@ final class HaLive implements WsClient.Listener {
                 String code = error != null ? error.optString("code") : "";
                 if (m.optInt("id") == layoutSubscriptionId) {
                     // unknown_command: Integration fehlt; not_paired: Integration kennt diesen Benutzer nicht
-                    emitLayout(new Tile[0], 2, "unknown_command".equals(code) ? "integration_missing" : code);
+                    emitLayout(new Tile[0], null, 2, "unknown_command".equals(code) ? "integration_missing" : code);
                 } else {
                     Log.w(TAG, "HA-Fehler: " + error);
                 }
@@ -179,13 +185,19 @@ final class HaLive implements WsClient.Listener {
     private void handleLayoutEvent(WsClient src, JSONObject event) throws Exception {
         if (event.has("command")) {
             String command = event.getString("command");
+            if ("forecast".equals(command)) {
+                String key = Tile.forecastKey(event.getString("entity_id"), event.getString("forecast_type"));
+                Forecast[] items = Forecast.fromJson(event.getJSONArray("items"));
+                ui.post(() -> callback.onForecast(key, items));
+                return;
+            }
             ui.post(() -> callback.onCommand(command));
         } else {
             handleLayout(src, event);
         }
     }
 
-    /** {"columns", "tiles": [...], "error"?} -> Kacheln an die UI, Entity-Abo austauschen. */
+    /** {"columns", "tiles": [...], "sections"?, "error"?} -> Kacheln an die UI, Entity-Abo austauschen. */
     private void handleLayout(WsClient src, JSONObject layout) throws Exception {
         JSONArray arr = layout.optJSONArray("tiles");
         List<Tile> tiles = new ArrayList<>();
@@ -208,7 +220,8 @@ final class HaLive implements WsClient.Listener {
 
         // Erst das Layout an die UI, dann kommen die States dazu (Handler haelt die Reihenfolge ein).
         String error = layout.has("error") && !layout.isNull("error") ? layout.getString("error") : null;
-        emitLayout(tiles.toArray(new Tile[tiles.size()]), layout.optInt("columns", 2), error);
+        emitLayout(tiles.toArray(new Tile[tiles.size()]),
+                Layout.fromJson(layout.optJSONArray("sections"), tiles.size()), layout.optInt("columns", 2), error);
 
         // Leere entity_ids hiesse fuer HA "ALLE Entities" -> dann gar nicht abonnieren.
         if (entityIds.isEmpty()) return;
@@ -220,8 +233,8 @@ final class HaLive implements WsClient.Listener {
                 .toString());
     }
 
-    private void emitLayout(Tile[] tiles, int columns, String error) {
-        ui.post(() -> callback.onLayout(tiles, columns, error));
+    private void emitLayout(Tile[] tiles, Layout layout, int columns, String error) {
+        ui.post(() -> callback.onLayout(tiles, layout, columns, error));
     }
 
     /** Format: {"a": {id: {s, a, ...}}, "c": {id: {"+": {s, a}, "-": {a: [...]}}}, "r": [id]} */

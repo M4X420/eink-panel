@@ -1,0 +1,4 @@
+mdi.ttf and mdi.txt are derived from Material Design Icons 7.4.47 (npm package @mdi/font)
+by Pictogrammers, https://pictogrammers.com
+License: https://pictogrammers.com/docs/general/license/
+mdi.txt lists "icon-name codepoint", extracted from the CSS file of that package.

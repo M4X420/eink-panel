@@ -16,6 +16,7 @@ import android.os.Handler;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Toast;
@@ -41,6 +42,7 @@ public class DashboardActivity extends Activity
 
     private static final String TAG = "eink-panel";
     private static final long PENDING_TIMEOUT_MS = 10000;
+    private static final long ERROR_SHOWN_MS = 15000;
     private static final long REPORT_INTERVAL_MS = 5 * 60 * 1000;
 
     private final Handler ui = new Handler();
@@ -53,6 +55,8 @@ public class DashboardActivity extends Activity
     private String diag = "";
     private String appVersion = "";
     private boolean resumed;
+    private FrontLight frontLight;
+    private ScreenTimeout screenTimeout;
     private int batteryPercent = -1;
     private boolean charging;
 
@@ -66,8 +70,13 @@ public class DashboardActivity extends Activity
     /** Verbindungsstatus als L10n-Schluessel + Argumente, damit er beim Sprachwechsel mitwechselt. */
     private String connStatusKey = "status_start";
     private Object[] connStatusArgs = new Object[0];
+    /** Voruebergehende Meldung statt des Verbindungsstatus oder null, ebenfalls als Schluessel. */
+    private String errorKey;
+    private Object[] errorArgs = new Object[0];
     /** Fuer den Neuaufbau nach Sprachwechsel: letztes Layout. */
     private int columns = 2;
+    private Layout layout;
+    private final Map<String, Forecast[]> forecasts = new HashMap<>();
     private String layoutError;
     private boolean layoutLoaded;
     private int page;
@@ -83,6 +92,9 @@ public class DashboardActivity extends Activity
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
                 | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        frontLight = new FrontLight(this);
+        screenTimeout = new ScreenTimeout(this);
+
         wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL, TAG);
         wifiLock.setReferenceCounted(false);
@@ -95,6 +107,10 @@ public class DashboardActivity extends Activity
         List<ComponentName> launchers = Kiosk.otherLaunchers(this);
         Log.i(TAG, "Andere Startbildschirme: " + launchers + ", Kiosk aktiv: " + Kiosk.isActive(this, launchers));
         registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        IntentFilter dateFilter = new IntentFilter(Intent.ACTION_DATE_CHANGED);
+        dateFilter.addAction(Intent.ACTION_TIME_CHANGED);
+        dateFilter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        registerReceiver(dateReceiver, dateFilter);
         config = DeviceConfig.load(this);
         L10n.set(config.language());
         pairingServer = new PairingServer(Config.PAIRING_PORT, config, deviceInfo(dm), this);
@@ -108,6 +124,8 @@ public class DashboardActivity extends Activity
     protected void onResume() {
         super.onResume();
         resumed = true;
+        screenTimeout.disable();
+        frontLight.resume();
         wifiLock.acquire();
         registerReceiver(networkReceiver, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
         // Nach dem Start einmal komplett neu: raeumt Geisterbilder der vorherigen Anzeige weg.
@@ -120,6 +138,8 @@ public class DashboardActivity extends Activity
     protected void onPause() {
         super.onPause();
         resumed = false;
+        frontLight.pause();
+        screenTimeout.restore();
         ui.removeCallbacks(reportTask);
         stopConnection();
         unregisterReceiver(networkReceiver);
@@ -130,9 +150,16 @@ public class DashboardActivity extends Activity
     protected void onDestroy() {
         super.onDestroy();
         unregisterReceiver(batteryReceiver);
+        unregisterReceiver(dateReceiver);
         pairingServer.stop();
         mdns.stop();
         net.shutdownNow();
+    }
+
+    /** Vor allen Views: bei ausgeschaltetem Licht macht die erste Beruehrung nur Licht. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        return frontLight.onTouch(e) || super.dispatchTouchEvent(e);
     }
 
     // ---- Modus: Kopplung / Dashboard ----
@@ -151,9 +178,10 @@ public class DashboardActivity extends Activity
             rest = new HaClient(config.baseUrl(), config.token());
             live = new HaLive(config.host(), config.port(), config.token(), this);
             states.clear();
+            forecasts.clear();
             layoutLoaded = false;
             page = 0;
-            showDashboard(new Tile[0], 2);
+            showDashboard(new Tile[0], null, 2);
             setConnStatus("status_start");
             if (resumed) startConnection();
         } else {
@@ -175,17 +203,21 @@ public class DashboardActivity extends Activity
         if (live != null) live.stop();
     }
 
-    private void showDashboard(Tile[] newTiles, int newColumns) {
+    private void showDashboard(Tile[] newTiles, Layout newLayout, int newColumns) {
         tiles = newTiles;
+        layout = newLayout;
         columns = newColumns;
         String message = layoutLoaded ? layoutMessage(layoutError) : L10n.t("layout_loading");
-        view = new DashboardView(this, newTiles, newColumns, message, page);
+        view = newLayout != null
+                ? new SectionsView(this, newTiles, newLayout, forecasts, page)
+                : new DashboardView(this, newTiles, newColumns, message, page);
         view.setListener(this);
         for (int i = 0; i < newTiles.length; i++) {
             EntityState s = states.get(newTiles[i].entityId);
             if (s != null) view.setState(i, s);
         }
         view.setBattery(batteryPercent, charging);
+        view.setOnline(isOnline());
         view.setStatus(statusLine());
         setContentView(view);
     }
@@ -194,7 +226,7 @@ public class DashboardActivity extends Activity
     private void rerender() {
         if (view != null) {
             page = view.getPage();
-            showDashboard(tiles, columns);
+            showDashboard(tiles, layout, columns);
         } else {
             updatePairingView();
         }
@@ -270,6 +302,14 @@ public class DashboardActivity extends Activity
         }
     };
 
+    /** Datum in der Kopfzeile, "Heute" und "Morgen" in der Vorhersage. */
+    private final BroadcastReceiver dateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (view != null) view.invalidate();
+        }
+    };
+
     private final Runnable reportTask = new Runnable() {
         @Override
         public void run() {
@@ -321,22 +361,84 @@ public class DashboardActivity extends Activity
         List<String> keys = new ArrayList<>();
         if (config.isPaired()) keys.add("menu_unpair");
         if (!launchers.isEmpty()) keys.add(Kiosk.isActive(this, launchers) ? "menu_kiosk_off" : "menu_kiosk_on");
+        if (frontLight.isAvailable()) keys.add("menu_light");
         keys.add("menu_language");
         keys.add("menu_settings");
         keys.add("menu_cancel");
         String[] items = new String[keys.size()];
         for (int i = 0; i < items.length; i++) items[i] = L10n.t(keys.get(i));
-        new AlertDialog.Builder(this)
+        frontLight.watch(new AlertDialog.Builder(this)
                 .setTitle(L10n.t("menu_title"))
                 .setItems(items, (dialog, which) -> {
                     String choice = keys.get(which);
                     if ("menu_unpair".equals(choice)) confirmUnpair();
                     else if ("menu_kiosk_on".equals(choice)) setKiosk(launchers, true);
                     else if ("menu_kiosk_off".equals(choice)) setKiosk(launchers, false);
+                    else if ("menu_light".equals(choice)) showLightMenu();
                     else if ("menu_language".equals(choice)) switchLanguage();
                     else if ("menu_settings".equals(choice)) startActivity(new Intent(Settings.ACTION_SETTINGS));
                 })
-                .show();
+                .show());
+    }
+
+    /** Nach jeder Aenderung erscheint das Untermenue wieder, mit den neuen Werten. */
+    private void showLightMenu() {
+        List<String> items = new ArrayList<>();
+        items.add(L10n.t("light_enabled", L10n.t(frontLight.isEnabled() ? "light_yes" : "light_no")));
+        if (frontLight.isEnabled()) {
+            items.add(L10n.t("light_percent", percentLabel(frontLight.percent())));
+            items.add(L10n.t("light_seconds", secondsLabel(frontLight.seconds())));
+        }
+        items.add(L10n.t("light_done"));
+        frontLight.watch(new AlertDialog.Builder(this)
+                .setTitle(L10n.t("menu_light"))
+                .setItems(items.toArray(new String[items.size()]), (dialog, which) -> {
+                    if (which == items.size() - 1) return;
+                    if (which == 0) {
+                        frontLight.setEnabled(!frontLight.isEnabled());
+                        showLightMenu();
+                    } else if (which == 1) {
+                        String[] labels = new String[FrontLight.PERCENT.length];
+                        for (int i = 0; i < labels.length; i++) labels[i] = percentLabel(FrontLight.PERCENT[i]);
+                        chooseLight("light_percent_title", labels, indexOf(FrontLight.PERCENT, frontLight.percent()),
+                                i -> frontLight.setPercent(FrontLight.PERCENT[i]));
+                    } else {
+                        String[] labels = new String[FrontLight.SECONDS.length];
+                        for (int i = 0; i < labels.length; i++) labels[i] = secondsLabel(FrontLight.SECONDS[i]);
+                        chooseLight("light_seconds_title", labels, indexOf(FrontLight.SECONDS, frontLight.seconds()),
+                                i -> frontLight.setSeconds(FrontLight.SECONDS[i]));
+                    }
+                })
+                .show());
+    }
+
+    private interface Choice {
+        void chosen(int index);
+    }
+
+    private void chooseLight(String titleKey, String[] labels, int current, Choice choice) {
+        frontLight.watch(new AlertDialog.Builder(this)
+                .setTitle(L10n.t(titleKey))
+                .setSingleChoiceItems(labels, current, (dialog, which) -> {
+                    choice.chosen(which);
+                    dialog.dismiss();
+                    showLightMenu();
+                })
+                .show());
+    }
+
+    private static int indexOf(int[] values, int value) {
+        for (int i = 0; i < values.length; i++) if (values[i] == value) return i;
+        return -1;
+    }
+
+    private static String percentLabel(int percent) {
+        return L10n.t("percent", percent);
+    }
+
+    private static String secondsLabel(int seconds) {
+        if (seconds == 0) return L10n.t("never");
+        return seconds < 60 ? L10n.t("seconds", seconds) : L10n.t(seconds == 60 ? "minute" : "minutes", seconds / 60);
     }
 
     private void switchLanguage() {
@@ -358,14 +460,14 @@ public class DashboardActivity extends Activity
     }
 
     private void confirmUnpair() {
-        new AlertDialog.Builder(this)
+        frontLight.watch(new AlertDialog.Builder(this)
                 .setMessage(L10n.t("unpair_confirm"))
                 .setPositiveButton(L10n.t("unpair_button"), (dialog, which) -> {
                     config.unpair();
                     onPairingChanged();
                 })
                 .setNegativeButton(L10n.t("menu_cancel"), null)
-                .show();
+                .show());
     }
 
     // ---- Tap -> Service-Call ----
@@ -389,17 +491,14 @@ public class DashboardActivity extends Activity
 
         net.execute(() -> {
             try {
-                // Was sich spaeter aendert, kommt ohnehin per WebSocket-Event.
-                List<EntityState> changed = client.callService(t.domain, t.service, t.data);
-                ui.post(() -> {
-                    for (EntityState s : changed) applyState(s);
-                });
+                // Den neuen Zustand liefert allein der WebSocket, siehe callService.
+                client.callService(t.domain, t.service, t.data);
             } catch (Exception e) {
                 Log.w(TAG, "Service-Call fehlgeschlagen", e);
                 ui.post(() -> {
                     v.setPending(index, false);
                     v.invalidateTile(index);
-                    setConnStatus("status_error", String.valueOf(e.getMessage()));
+                    showError("status_error", String.valueOf(e.getMessage()));
                 });
             }
         });
@@ -413,16 +512,22 @@ public class DashboardActivity extends Activity
     }
 
     @Override
-    public void onLayout(Tile[] newTiles, int columns, String error) {
+    public void onLayout(Tile[] newTiles, Layout newLayout, int columns, String error) {
         Log.i(TAG, "Layout: " + newTiles.length + " Kacheln, " + columns + " Spalten"
                 + (error != null ? ", Fehler " + error : ""));
         layoutLoaded = true;
         layoutError = error;
         if (view != null) page = view.getPage(); // gleiche Seite behalten, wenn das Dashboard bearbeitet wurde
-        showDashboard(newTiles, columns);
+        showDashboard(newTiles, newLayout, columns);
         redrawsSinceFlash = 0;
         ui.removeCallbacks(fullRefresh);
         ui.postDelayed(fullRefresh, 800); // neuer Bildaufbau -> einmal sauber
+    }
+
+    @Override
+    public void onForecast(String key, Forecast[] items) {
+        // Nach jedem Neuverbinden kommt sie erneut: nur neu zeichnen, wenn sich etwas geaendert hat.
+        if (!Forecast.same(forecasts.put(key, items), items)) scheduleRedraw();
     }
 
     private static String layoutMessage(String error) {
@@ -447,7 +552,9 @@ public class DashboardActivity extends Activity
 
     @Override
     public void onLiveStatus(String key, Object... args) {
-        setConnStatus(key, args);
+        // Eine unlesbare Nachricht aendert nichts daran, dass die Verbindung steht.
+        if ("status_protocol_error".equals(key)) showError(key, args);
+        else setConnStatus(key, args);
     }
 
     @Override
@@ -487,13 +594,39 @@ public class DashboardActivity extends Activity
     private void setConnStatus(String key, Object... args) {
         connStatusKey = key;
         connStatusArgs = args;
-        if (view != null && view.setStatus(statusLine())) {
-            Log.i(TAG, "Status: " + L10n.t(key, args));
-            view.invalidateStatus();
-        }
+        updateStatus();
+    }
+
+    /** Fehler einer Aktion: nur kurz zeigen, danach wieder den Verbindungsstatus. */
+    private void showError(String key, Object... args) {
+        errorKey = key;
+        errorArgs = args;
+        updateStatus();
+        ui.removeCallbacks(clearError);
+        ui.postDelayed(clearError, ERROR_SHOWN_MS);
+    }
+
+    private final Runnable clearError = () -> {
+        errorKey = null;
+        updateStatus();
+    };
+
+    private boolean isOnline() {
+        return "status_live".equals(connStatusKey);
+    }
+
+    private void updateStatus() {
+        if (view == null) return;
+        boolean changed = view.setOnline(isOnline());
+        changed |= view.setStatus(statusLine());
+        if (!changed) return;
+        Log.i(TAG, "Status: " + view.status);
+        view.invalidateStatus();
     }
 
     private String statusLine() {
-        return diag + "   |   " + L10n.t(connStatusKey, connStatusArgs);
+        String text = errorKey != null ? L10n.t(errorKey, errorArgs) : L10n.t(connStatusKey, connStatusArgs);
+        if (view != null && view.isStyled()) return errorKey == null && isOnline() ? "" : text;
+        return diag + "   |   " + text;
     }
 }

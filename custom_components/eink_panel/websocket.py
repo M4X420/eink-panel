@@ -8,9 +8,11 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.const import CONF_HOST
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.start import async_at_started
 
 from .const import (
     COMMAND_RELOAD_LAYOUT,
@@ -21,6 +23,7 @@ from .const import (
     signal_options_updated,
     signal_state_updated,
 )
+from .forecast import UPDATE_INTERVAL, async_forecast_command, requested_forecasts
 from .layout import async_build_layout
 from .models import EinkConfigEntry, EinkRuntimeData
 
@@ -70,9 +73,38 @@ async def ws_subscribe(
 
     msg_id = msg["id"]
 
+    wanted: set[tuple[str, str]] = set()
+    unsub_weather: CALLBACK_TYPE | None = None
+    sent_forecasts: dict[tuple[str, str], dict[str, Any]] = {}
+
     async def async_send_layout() -> None:
+        nonlocal wanted, unsub_weather
         layout = await async_build_layout(hass, entry)
+        if msg_id not in connection.subscriptions:
+            return  # inzwischen getrennt
         connection.send_message(websocket_api.event_message(msg_id, layout))
+
+        wanted = requested_forecasts(layout)
+        if unsub_weather:
+            unsub_weather()
+        unsub_weather = None
+        if wanted:
+            entity_ids = {entity_id for entity_id, _ in wanted}
+            unsub_weather = async_track_state_change_event(hass, entity_ids, schedule_forecasts)
+        await async_send_forecasts()
+
+    async def async_send_forecasts() -> None:
+        for entity_id, kind in sorted(wanted):
+            command = await async_forecast_command(hass, entity_id, kind)
+            # Wetter-Entities melden sich auch bei Wind oder Luftdruck: nur Neues schicken, spart Akku.
+            if command and command != sent_forecasts.get((entity_id, kind)) and msg_id in connection.subscriptions:
+                sent_forecasts[entity_id, kind] = command
+                connection.send_message(websocket_api.event_message(msg_id, command))
+
+    @callback
+    def schedule_forecasts(*_: Any) -> None:
+        if wanted:
+            hass.async_create_task(async_send_forecasts())
 
     @callback
     def schedule_send(*_: Any) -> None:
@@ -93,7 +125,11 @@ async def ws_subscribe(
     unsubs = [
         async_dispatcher_connect(hass, signal_options_updated(entry.entry_id), schedule_send),
         hass.bus.async_listen(EVENT_LOVELACE_UPDATED, on_lovelace_updated),
+        async_track_time_interval(hass, schedule_forecasts, UPDATE_INTERVAL),
     ]
+    if hass.state is not CoreState.running:
+        # Waehrend HA startet, fehlen manche Entities noch und damit ihre Icons: danach einmal neu schicken.
+        unsubs.append(async_at_started(hass, schedule_send))
     runtime.command_handlers.add(handle_command)
     runtime.connected = True
     async_dispatcher_send(hass, signal_state_updated(entry.entry_id))
@@ -103,6 +139,8 @@ async def ws_subscribe(
         # Wird auch aufgerufen, wenn die WebSocket-Verbindung abbricht.
         for unsub in unsubs:
             unsub()
+        if unsub_weather:
+            unsub_weather()
         runtime.command_handlers.discard(handle_command)
         runtime.connected = bool(runtime.command_handlers)
         async_dispatcher_send(hass, signal_state_updated(entry.entry_id))
@@ -144,9 +182,11 @@ def ws_report(
 
     if app_version := msg.get("app_version"):
         registry = dr.async_get(hass)
-        device = registry.async_get_device(identifiers={(DOMAIN, entry.data[CONF_DEVICE_ID])})
-        if device and device.sw_version != app_version:
-            registry.async_update_device(device.id, sw_version=app_version)
+        identifier = (DOMAIN, entry.data[CONF_DEVICE_ID])
+        # Ueber den Eintrag statt async_get_device: das entfaellt mit HA 2027.8.
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+            if identifier in device.identifiers and device.sw_version != app_version:
+                registry.async_update_device(device.id, sw_version=app_version)
 
     async_dispatcher_send(hass, signal_state_updated(entry.entry_id))
     connection.send_result(msg["id"])

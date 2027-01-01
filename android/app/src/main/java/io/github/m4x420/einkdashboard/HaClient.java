@@ -1,7 +1,5 @@
 package io.github.m4x420.einkdashboard;
 
-import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -11,8 +9,6 @@ import java.io.OutputStream;
 import java.io.Reader;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.ArrayList;
-import java.util.List;
 
 /** Blockierender REST-Client. Nur aus einem Hintergrund-Thread aufrufen. */
 final class HaClient {
@@ -31,14 +27,12 @@ final class HaClient {
         request("GET", "/api/", null);
     }
 
-    /** Liefert die States zurueck, die sich WAEHREND des Calls geaendert haben (oft leer bei Zigbee & Co.). */
-    List<EntityState> callService(String domain, String service, JSONObject data) throws IOException, JSONException {
-        JSONArray arr = new JSONArray(request("POST", "/api/services/" + domain + "/" + service, data.toString()));
-        List<EntityState> result = new ArrayList<>();
-        for (int i = 0; i < arr.length(); i++) {
-            result.add(EntityState.fromRest(arr.getJSONObject(i)));
-        }
-        return result;
+    /**
+     * Die Antwort enthaelt Zustaende vom Moment des Aufrufs. Sie kann nach den WebSocket-Meldungen
+     * eintreffen und waere dann veraltet, deshalb wird sie nicht ausgewertet.
+     */
+    void callService(String domain, String service, JSONObject data) throws IOException {
+        request("POST", "/api/services/" + domain + "/" + service, data.toString());
     }
 
     private String request(String method, String path, String json) throws IOException {

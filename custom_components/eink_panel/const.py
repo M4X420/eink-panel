@@ -27,3 +27,5 @@ def signal_state_updated(entry_id: str) -> str:
 # Befehle an das Geraet (Buttons in HA). "reload_layout" erledigt HA selbst.
 COMMAND_FULL_REFRESH = "full_refresh"
 COMMAND_RELOAD_LAYOUT = "reload_layout"
+# Vorhersage fuer eine Wetterkarte, schickt die Integration von sich aus (forecast.py).
+COMMAND_FORECAST = "forecast"
