@@ -11,10 +11,6 @@ Developed and tested on a **tolino shine (1st generation, 2013, Android 2.3.4)**
 
 > 🇩🇪 **Deutsch:** siehe [unten](#deutsch).
 
-> **This fork (0.4.0)** adds the [sections layout](#sections-layout-040), weather and front light control. It has no
-> releases or HACS setup of its own: copy the integration manually and [build the app](#building-from-source). The
-> HACS and release links below lead to the original project without these features.
-
 > **Renamed in 0.3.0:** this project was called *E-Ink Dashboard* (`eink_dashboard`) before. That name is already
 > used by [cryptomilk/hass-eink-dashboard](https://github.com/cryptomilk/hass-eink-dashboard), and two integrations
 > with the same folder name overwrite each other in Home Assistant. See [Upgrading from 0.2](#upgrading-from-02).
@@ -245,15 +241,12 @@ tolino shine 1 mit Firmware 10.5.0 war das nötig). Vorher unbedingt die komplet
 Passen nicht alle Kacheln auf den Bildschirm, blättert man mit den Pfeiltasten unten. Oben rechts
 steht der Akkustand des E-Readers.
 
-**Neu in diesem Fork (0.4.0):**
+**Neu in 0.4.0:**
 
 - **Layout aus dem Dashboard:** In einer Ansicht vom Typ *Sections* bestimmen Kartenbreite, Überschriften und
   Icons das Aussehen. Jede neue Section ergibt eine Trennlinie ([Regeln](#sections-layout-040)).
 - **Wetter:** Die Karte `weather-forecast` zeigt das aktuelle Wetter und die Vorhersage.
 - **Licht:** 30 % bei Berührung, nach 15 Sekunden aus. Im Dunkeln schaltet der erste Tipp nur das Licht ein.
-
-Der Fork hat keine eigenen Releases: Integration von Hand kopieren und die App selbst bauen. Die Links in der
-Kurzanleitung führen zum Original ohne diese Funktionen.
 
 **Wichtig:** Der E-Reader braucht im Heimnetz Zugriff auf Home Assistant per **HTTP**
 (z.B. `http://192.168.2.10:8123`), weil alte Android-Versionen kein modernes HTTPS können.
