@@ -7,7 +7,8 @@ WebSocket API and draws a few large, high-contrast tiles. Tap a tile to toggle a
 script, and see state changes live without page reloads and without screenshots. What the
 device shows is configured **in Home Assistant**, using a normal dashboard.
 
-Developed and tested on a **tolino shine (1st generation, 2013, Android 2.3.4)**.
+Developed on a **tolino shine (1st generation, 2013, Android 2.3.4)**. Version 0.4.0 was tested on a
+**tolino vision 4 HD (Android 4.4.2)**, but not yet on the shine.
 
 > 🇩🇪 **Deutsch:** siehe [unten](#deutsch).
 
@@ -37,7 +38,7 @@ Developed and tested on a **tolino shine (1st generation, 2013, Android 2.3.4)**
 
 | | |
 |---|---|
-| E-reader | Android 2.3 (API 9) or newer with Wi-Fi, **rooted, with ADB access**. Tested: tolino shine 1. |
+| E-reader | Android 2.3 (API 9) or newer with Wi-Fi, **rooted, with ADB access**. Tested: tolino vision 4 HD (0.4.0), tolino shine 1 (up to 0.3.0). |
 | Home Assistant | 2025.2 or newer |
 | Network | The device must reach Home Assistant via **plain HTTP in your LAN**, e.g. `http://192.168.1.10:8123`. Old Android cannot do modern TLS. A reverse proxy for external HTTPS access is fine, as long as port 8123 is reachable via HTTP inside the LAN. |
 
@@ -219,7 +220,8 @@ rooting the e-reader, and kiosk mode uses root to disable system components. Use
 
 **E-Ink Panel** macht aus einem alten E-Reader, zum Beispiel einem **tolino shine**, ein
 interaktives Bedienfeld für Home Assistant. Die App zeigt große Kacheln, die sich live aktualisieren.
-Ein Tipp schaltet Licht, Schalter, Skripte usw.
+Ein Tipp schaltet Licht, Schalter, Skripte usw. Version 0.4.0 ist auf einem **tolino vision 4 HD** getestet,
+auf dem tolino shine 1 bisher nur Version 0.3.0.
 
 **Neuer Name ab 0.3.0:** Das Projekt hieß vorher *E-Ink Dashboard*. Den Namen verwendet bereits
 [cryptomilk/hass-eink-dashboard](https://github.com/cryptomilk/hass-eink-dashboard). Zwei Integrationen mit
