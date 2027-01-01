@@ -16,6 +16,7 @@ import android.os.Handler;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Toast;
@@ -53,6 +54,8 @@ public class DashboardActivity extends Activity
     private String diag = "";
     private String appVersion = "";
     private boolean resumed;
+    private FrontLight frontLight;
+    private ScreenTimeout screenTimeout;
     private int batteryPercent = -1;
     private boolean charging;
 
@@ -68,6 +71,8 @@ public class DashboardActivity extends Activity
     private Object[] connStatusArgs = new Object[0];
     /** Fuer den Neuaufbau nach Sprachwechsel: letztes Layout. */
     private int columns = 2;
+    private Layout layout;
+    private final Map<String, Forecast[]> forecasts = new HashMap<>();
     private String layoutError;
     private boolean layoutLoaded;
     private int page;
@@ -83,6 +88,9 @@ public class DashboardActivity extends Activity
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
                 | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        frontLight = new FrontLight(getWindow());
+        screenTimeout = new ScreenTimeout(this);
+
         wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL, TAG);
         wifiLock.setReferenceCounted(false);
@@ -95,6 +103,10 @@ public class DashboardActivity extends Activity
         List<ComponentName> launchers = Kiosk.otherLaunchers(this);
         Log.i(TAG, "Andere Startbildschirme: " + launchers + ", Kiosk aktiv: " + Kiosk.isActive(this, launchers));
         registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        IntentFilter dateFilter = new IntentFilter(Intent.ACTION_DATE_CHANGED);
+        dateFilter.addAction(Intent.ACTION_TIME_CHANGED);
+        dateFilter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        registerReceiver(dateReceiver, dateFilter);
         config = DeviceConfig.load(this);
         L10n.set(config.language());
         pairingServer = new PairingServer(Config.PAIRING_PORT, config, deviceInfo(dm), this);
@@ -108,6 +120,8 @@ public class DashboardActivity extends Activity
     protected void onResume() {
         super.onResume();
         resumed = true;
+        screenTimeout.disable();
+        frontLight.resume();
         wifiLock.acquire();
         registerReceiver(networkReceiver, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
         // Nach dem Start einmal komplett neu: raeumt Geisterbilder der vorherigen Anzeige weg.
@@ -120,6 +134,8 @@ public class DashboardActivity extends Activity
     protected void onPause() {
         super.onPause();
         resumed = false;
+        frontLight.pause();
+        screenTimeout.restore();
         ui.removeCallbacks(reportTask);
         stopConnection();
         unregisterReceiver(networkReceiver);
@@ -130,9 +146,16 @@ public class DashboardActivity extends Activity
     protected void onDestroy() {
         super.onDestroy();
         unregisterReceiver(batteryReceiver);
+        unregisterReceiver(dateReceiver);
         pairingServer.stop();
         mdns.stop();
         net.shutdownNow();
+    }
+
+    /** Vor allen Views: bei ausgeschaltetem Licht macht die erste Beruehrung nur Licht. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        return frontLight.onTouch(e) || super.dispatchTouchEvent(e);
     }
 
     // ---- Modus: Kopplung / Dashboard ----
@@ -151,9 +174,10 @@ public class DashboardActivity extends Activity
             rest = new HaClient(config.baseUrl(), config.token());
             live = new HaLive(config.host(), config.port(), config.token(), this);
             states.clear();
+            forecasts.clear();
             layoutLoaded = false;
             page = 0;
-            showDashboard(new Tile[0], 2);
+            showDashboard(new Tile[0], null, 2);
             setConnStatus("status_start");
             if (resumed) startConnection();
         } else {
@@ -175,11 +199,14 @@ public class DashboardActivity extends Activity
         if (live != null) live.stop();
     }
 
-    private void showDashboard(Tile[] newTiles, int newColumns) {
+    private void showDashboard(Tile[] newTiles, Layout newLayout, int newColumns) {
         tiles = newTiles;
+        layout = newLayout;
         columns = newColumns;
         String message = layoutLoaded ? layoutMessage(layoutError) : L10n.t("layout_loading");
-        view = new DashboardView(this, newTiles, newColumns, message, page);
+        view = newLayout != null
+                ? new SectionsView(this, newTiles, newLayout, forecasts, page)
+                : new DashboardView(this, newTiles, newColumns, message, page);
         view.setListener(this);
         for (int i = 0; i < newTiles.length; i++) {
             EntityState s = states.get(newTiles[i].entityId);
@@ -194,7 +221,7 @@ public class DashboardActivity extends Activity
     private void rerender() {
         if (view != null) {
             page = view.getPage();
-            showDashboard(tiles, columns);
+            showDashboard(tiles, layout, columns);
         } else {
             updatePairingView();
         }
@@ -267,6 +294,14 @@ public class DashboardActivity extends Activity
             charging = plugged;
             if (view != null && view.setBattery(percent, plugged)) view.invalidateHeader();
             sendReport();
+        }
+    };
+
+    /** Datum in der Kopfzeile, "Heute" und "Morgen" in der Vorhersage. */
+    private final BroadcastReceiver dateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (view != null) view.invalidate();
         }
     };
 
@@ -413,16 +448,22 @@ public class DashboardActivity extends Activity
     }
 
     @Override
-    public void onLayout(Tile[] newTiles, int columns, String error) {
+    public void onLayout(Tile[] newTiles, Layout newLayout, int columns, String error) {
         Log.i(TAG, "Layout: " + newTiles.length + " Kacheln, " + columns + " Spalten"
                 + (error != null ? ", Fehler " + error : ""));
         layoutLoaded = true;
         layoutError = error;
         if (view != null) page = view.getPage(); // gleiche Seite behalten, wenn das Dashboard bearbeitet wurde
-        showDashboard(newTiles, columns);
+        showDashboard(newTiles, newLayout, columns);
         redrawsSinceFlash = 0;
         ui.removeCallbacks(fullRefresh);
         ui.postDelayed(fullRefresh, 800); // neuer Bildaufbau -> einmal sauber
+    }
+
+    @Override
+    public void onForecast(String key, Forecast[] items) {
+        forecasts.put(key, items);
+        scheduleRedraw();
     }
 
     private static String layoutMessage(String error) {
@@ -494,6 +535,8 @@ public class DashboardActivity extends Activity
     }
 
     private String statusLine() {
-        return diag + "   |   " + L10n.t(connStatusKey, connStatusArgs);
+        String text = L10n.t(connStatusKey, connStatusArgs);
+        if (view != null && view.isStyled()) return "status_live".equals(connStatusKey) ? "" : text;
+        return diag + "   |   " + text;
     }
 }

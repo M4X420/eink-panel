@@ -8,9 +8,10 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.const import CONF_HOST
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 
 from .const import (
     COMMAND_RELOAD_LAYOUT,
@@ -21,6 +22,7 @@ from .const import (
     signal_options_updated,
     signal_state_updated,
 )
+from .forecast import UPDATE_INTERVAL, async_forecast_command, requested_forecasts
 from .layout import async_build_layout
 from .models import EinkConfigEntry, EinkRuntimeData
 
@@ -70,9 +72,35 @@ async def ws_subscribe(
 
     msg_id = msg["id"]
 
+    wanted: set[tuple[str, str]] = set()
+    unsub_weather: CALLBACK_TYPE | None = None
+
     async def async_send_layout() -> None:
+        nonlocal wanted, unsub_weather
         layout = await async_build_layout(hass, entry)
+        if msg_id not in connection.subscriptions:
+            return  # inzwischen getrennt
         connection.send_message(websocket_api.event_message(msg_id, layout))
+
+        wanted = requested_forecasts(layout)
+        if unsub_weather:
+            unsub_weather()
+        unsub_weather = None
+        if wanted:
+            entity_ids = {entity_id for entity_id, _ in wanted}
+            unsub_weather = async_track_state_change_event(hass, entity_ids, schedule_forecasts)
+        await async_send_forecasts()
+
+    async def async_send_forecasts() -> None:
+        for entity_id, kind in sorted(wanted):
+            command = await async_forecast_command(hass, entity_id, kind)
+            if command and msg_id in connection.subscriptions:
+                connection.send_message(websocket_api.event_message(msg_id, command))
+
+    @callback
+    def schedule_forecasts(*_: Any) -> None:
+        if wanted:
+            hass.async_create_task(async_send_forecasts())
 
     @callback
     def schedule_send(*_: Any) -> None:
@@ -93,6 +121,7 @@ async def ws_subscribe(
     unsubs = [
         async_dispatcher_connect(hass, signal_options_updated(entry.entry_id), schedule_send),
         hass.bus.async_listen(EVENT_LOVELACE_UPDATED, on_lovelace_updated),
+        async_track_time_interval(hass, schedule_forecasts, UPDATE_INTERVAL),
     ]
     runtime.command_handlers.add(handle_command)
     runtime.connected = True
@@ -103,6 +132,8 @@ async def ws_subscribe(
         # Wird auch aufgerufen, wenn die WebSocket-Verbindung abbricht.
         for unsub in unsubs:
             unsub()
+        if unsub_weather:
+            unsub_weather()
         runtime.command_handlers.discard(handle_command)
         runtime.connected = bool(runtime.command_handlers)
         async_dispatcher_send(hass, signal_state_updated(entry.entry_id))

@@ -17,7 +17,7 @@ import android.view.View;
  * Aufbau von oben nach unten: Kopfzeile (Akku), Kacheln, ggf. Blaetterleiste, Statuszeile.
  * Passen nicht alle Kacheln auf den Bildschirm, werden sie auf Seiten verteilt.
  */
-final class DashboardView extends View {
+class DashboardView extends View {
 
     interface Listener {
         void onTileTapped(int index);
@@ -30,27 +30,27 @@ final class DashboardView extends View {
 
     private static final long EXIT_HOLD_MS = 5000;
 
-    private static final int GAP = 24;
-    private static final int HEADER_H = 52;
-    private static final int STATUS_H = 44;
-    private static final int NAV_H = 104;
+    static final int GAP = 24;
+    static final int HEADER_H = 52;
+    static final int STATUS_H = 44;
+    static final int NAV_H = 104;
     private static final int NAV_BUTTON_W = 220;
     /** Mindesthoehe einer Kachelzeile inkl. Abstand (~23 mm): darunter wird geblaettert. */
     private static final int MIN_ROW_H = 190;
 
-    private final Tile[] tiles;
-    private final int columns;
+    final Tile[] tiles;
+    final int columns;
     private final String message;
-    private final EntityState[] states;
-    private final boolean[] pending;
+    final EntityState[] states;
+    final boolean[] pending;
     private final Paint fill = new Paint();
     private final Paint border = new Paint();
-    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arrowPath = new Path();
     private final Rect rect = new Rect();
-    private String status = "";
-    private int batteryPercent = -1;
+    String status = "";
+    int batteryPercent = -1;
     private boolean charging;
     private boolean flashing;
     private int downIndex = -1;
@@ -61,10 +61,10 @@ final class DashboardView extends View {
     };
 
     // Seitenaufteilung, abhaengig von der Groesse der View (computePages)
-    private int rowsPerPage = 1;
-    private int pageSize = 1;
-    private int pageCount = 1;
-    private int page;
+    int rowsPerPage = 1;
+    int pageSize = 1;
+    int pageCount = 1;
+    int page;
 
     /**
      * @param message wird statt Kacheln angezeigt, wenn tiles leer ist (Zeilenumbruch mit \n).
@@ -120,6 +120,11 @@ final class DashboardView extends View {
         return true;
     }
 
+    /** true: eigene Kopfzeile, setStatus bekommt dann nur Stoerungen (leer = verbunden). */
+    boolean isStyled() {
+        return false;
+    }
+
     int getPage() {
         return page;
     }
@@ -157,7 +162,7 @@ final class DashboardView extends View {
     }
 
     /** Wie viele Zeilen passen auf eine Seite? Erst ohne Blaetterleiste versuchen, sonst mit. */
-    private void computePages() {
+    void computePages() {
         int totalRows = (tiles.length + columns - 1) / columns;
         int area = getHeight() - HEADER_H - STATUS_H - GAP;
         int fitWithoutNav = Math.max(1, area / MIN_ROW_H);
@@ -171,11 +176,11 @@ final class DashboardView extends View {
         page = Math.max(0, Math.min(page, pageCount - 1));
     }
 
-    private boolean paged() {
+    boolean paged() {
         return pageCount > 1;
     }
 
-    private boolean isOnPage(int i) {
+    boolean isOnPage(int i) {
         return i >= page * pageSize && i < (page + 1) * pageSize;
     }
 
@@ -186,6 +191,10 @@ final class DashboardView extends View {
             return;
         }
         canvas.drawColor(Color.WHITE);
+        drawContent(canvas);
+    }
+
+    void drawContent(Canvas canvas) {
         drawHeader(canvas);
 
         int first = page * pageSize;
@@ -212,7 +221,7 @@ final class DashboardView extends View {
     }
 
     /** Akku oben rechts: Symbol mit Fuellstand plus Prozent. */
-    private void drawHeader(Canvas c) {
+    void drawHeader(Canvas c) {
         if (batteryPercent < 0) return;
         int right = getWidth() - GAP;
         int midY = HEADER_H / 2;
@@ -228,16 +237,19 @@ final class DashboardView extends View {
         int inner = 42 * Math.max(0, Math.min(100, batteryPercent)) / 100;
         if (inner > 0) c.drawRect(bodyLeft + 3, midY - 9, bodyLeft + 3 + inner, midY + 9, fill);
 
-        String label = charging ? L10n.t("battery_charging", batteryPercent) : L10n.t("battery", batteryPercent);
         text.setColor(Color.BLACK);
         text.setTextSize(26);
         text.setTextAlign(Paint.Align.RIGHT);
-        c.drawText(label, bodyLeft - 12, midY + 9, text);
+        c.drawText(batteryLabel(), bodyLeft - 12, midY + 9, text);
         text.setTextAlign(Paint.Align.CENTER);
     }
 
+    String batteryLabel() {
+        return L10n.t(charging ? "battery_charging" : "battery", batteryPercent);
+    }
+
     /** Pfeiltasten links/rechts (nur wenn es dorthin etwas gibt), Seitenzahl in der Mitte. */
-    private void drawNav(Canvas c) {
+    void drawNav(Canvas c) {
         if (page > 0) drawArrowButton(c, navButton(-1, rect), -1);
         if (page < pageCount - 1) drawArrowButton(c, navButton(1, rect), 1);
         text.setColor(Color.BLACK);
@@ -308,11 +320,11 @@ final class DashboardView extends View {
         c.drawText(str, r.exactCenterX(), baseline, text);
     }
 
-    private static boolean isActive(String state) {
+    static boolean isActive(String state) {
         return "on".equals(state) || "open".equals(state) || "playing".equals(state) || "home".equals(state);
     }
 
-    private static String formatValue(EntityState s) {
+    static String formatValue(EntityState s) {
         if (s == null || s.state == null) return "...";
         String v = s.state;
         if ("unavailable".equals(v) || "unknown".equals(v)) return L10n.t("unavailable");
@@ -324,7 +336,7 @@ final class DashboardView extends View {
     }
 
     /** Rechteck der Kachel mit globalem Index i (muss auf der aktuellen Seite liegen). */
-    private Rect tileRect(int i, Rect out) {
+    Rect tileRect(int i, Rect out) {
         int local = i - page * pageSize;
         int areaTop = HEADER_H;
         int areaBottom = getHeight() - STATUS_H - (paged() ? NAV_H : 0);
@@ -337,7 +349,7 @@ final class DashboardView extends View {
     }
 
     /** Trefferflaeche um GAP/2 groesser als die gezeichnete Kachel (IR-Touch ist ungenau). */
-    private int hitTile(int x, int y) {
+    int hitTile(int x, int y) {
         int first = page * pageSize;
         int last = Math.min(tiles.length, first + pageSize);
         for (int i = first; i < last; i++) {
@@ -353,6 +365,11 @@ final class DashboardView extends View {
         if (page > 0 && navButton(-1, rect).contains(x, y)) return -1;
         if (page < pageCount - 1 && navButton(1, rect).contains(x, y)) return 1;
         return 0;
+    }
+
+    /** Statuszeile inkl. Abstand darueber (~8 mm), damit der IR-Touch sie sicher trifft. */
+    boolean isExitZone(int y) {
+        return y >= getHeight() - STATUS_H - GAP;
     }
 
     private void changePage(int dir) {
@@ -374,8 +391,7 @@ final class DashboardView extends View {
         if (action == MotionEvent.ACTION_DOWN) {
             downIndex = hit;
             downNav = nav;
-            // Statuszeile inkl. Abstand darueber (~8 mm), damit der IR-Touch sie sicher trifft.
-            if (y >= getHeight() - STATUS_H - GAP) postDelayed(exitGesture, EXIT_HOLD_MS);
+            if (isExitZone(y)) postDelayed(exitGesture, EXIT_HOLD_MS);
         } else if (action == MotionEvent.ACTION_UP) {
             removeCallbacks(exitGesture);
             if (downNav != 0 && nav == downNav) {

@@ -30,6 +30,29 @@ final class L10n {
         put("battery_charging", "%d %% (lädt)", "%d%% (charging)");
         put("page", "%d / %d", "%d / %d");
 
+        put("date_format", "EEEE, d. MMMM", "EEEE, MMMM d");
+
+        // Wetter
+        put("today", "Heute", "Today");
+        put("tomorrow", "Morgen", "Tomorrow");
+        put("hour", "%d Uhr", "%d:00");
+        put("from_to", "%d bis %d°", "%d to %d°");
+        put("weather_clear-night", "Klar", "Clear");
+        put("weather_cloudy", "Bewölkt", "Cloudy");
+        put("weather_exceptional", "Unwetter", "Exceptional");
+        put("weather_fog", "Nebel", "Fog");
+        put("weather_hail", "Hagel", "Hail");
+        put("weather_lightning", "Gewitter", "Thunderstorm");
+        put("weather_lightning-rainy", "Gewitter", "Thunderstorm");
+        put("weather_partlycloudy", "Wolkig", "Partly cloudy");
+        put("weather_pouring", "Starkregen", "Heavy rain");
+        put("weather_rainy", "Regen", "Rain");
+        put("weather_snowy", "Schnee", "Snow");
+        put("weather_snowy-rainy", "Schneeregen", "Sleet");
+        put("weather_sunny", "Sonnig", "Sunny");
+        put("weather_windy", "Windig", "Windy");
+        put("weather_windy-variant", "Windig", "Windy");
+
         // Verbindungsstatus
         put("status_start", "Start", "Starting");
         put("status_connecting", "Verbinde ...", "Connecting ...");
@@ -110,6 +133,17 @@ final class L10n {
 
     static String get() {
         return lang;
+    }
+
+    static Locale locale() {
+        return DE.equals(lang) ? Locale.GERMAN : Locale.US;
+    }
+
+    /** Wetterlage von HA als Text; unbekannte bleiben, wie sie sind. */
+    static String weather(String condition) {
+        String key = "weather_" + condition;
+        String text = t(key);
+        return text.equals(key) ? condition : text;
     }
 
     static String other() {
